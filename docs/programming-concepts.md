@@ -1,18 +1,21 @@
 # Programming Concepts Demonstrated
 
-This prototype intentionally demonstrates clean software engineering principles:
-
-1. **Separation of Concerns**:
-   - `config.py`: Configuration loading and parsing only.
-   - `database.py`: Database connection and session lifecycle management.
-   - `schemas.py`: Data serialization contracts.
-   - `main.py`: Route coordination and lifespan lifecycle.
-
-2. **Dependency Injection**:
-   - `get_db()` generator provides scoped SQLAlchemy sessions to route handlers and tests without global tight coupling.
-
-3. **Validation & Type Safety**:
-   - Pydantic models validate runtime inputs, environment variables, and outgoing payloads with Python type hints.
-
-4. **Adapter & Isolation Pattern in Testing**:
-   - Testing isolates database interactions using in-memory SQLite and FastAPI dependency overrides (`dependency_overrides[get_db]`), preserving test speed and isolation.
+| Concept | Where | How |
+|---|---|---|
+| Separation of concerns / modular monolith | `src/crypto_agility/*` | One module per responsibility; routes only translate HTTP to domain calls. |
+| Dependency injection | `get_db()`, `Orchestrator(executor, telemetry, recorder, policy)` | Collaborators are passed in, so tests swap them for fakes. |
+| Strategy pattern | `Planner` protocol: `ManualPlanner`, `HeuristicPlanner`, `RLPlanner` | The orchestrator and experiments work with any planner. |
+| Adapter pattern | `Executor` (Kubernetes / twin), `TelemetryProvider` (Prometheus / twin), `Recorder` (DB / memory) | Same loop against a cluster or a simulator. |
+| Structural typing | `typing.Protocol` for the interfaces above | No inheritance needed. |
+| Finite state machine | `state_machine.py` | 11 states, explicit allowed transitions, exception on illegal moves, audit history. |
+| Graph algorithms | `graph.py`, `planning.py` | Topological order, cycles/SCCs, ancestors for blast radius, leaf-first readiness. |
+| Greedy algorithm with tie-break key | `HeuristicPlanner` | Sort key `(rung, criticality, rollbacks, risk, blast radius, name)` gives a deterministic, explainable order. |
+| Closed-loop control | `Orchestrator.run_closed_loop` | Act, measure, compare to a baseline, correct (rollback), re-plan. |
+| Simulation / digital twin | `simulation.py` | Deterministic model of actual vs recorded state; seeded scenario generator. |
+| Reinforcement learning | `rl/` | Gymnasium env, reward shaping, PPO, action masking at inference. |
+| Async I/O | executor, telemetry, orchestrator | `async`/`await`; blocking Kubernetes calls moved to threads with `asyncio.to_thread`. |
+| Validation and type safety | Pydantic models everywhere | Bad requests rejected at the edge (422). |
+| Defensive design / least privilege | `KubernetesExecutor` | Only the configured namespace, only `role=workload` Deployments, only two env vars and one label. |
+| Reproducible experiments | `experiments.py` | Seeds, identical scenarios per planner, CSV/JSON export. |
+| Envelope encryption and hybrid KEM | `pdf_demo.py` | Random document key; key wrapped per reader; X25519 + ML-KEM-768 secrets combined with HKDF. |
+| Test doubles | `tests/fakes.py`, `httpx.MockTransport`, twin | Unit tests without a cluster. |

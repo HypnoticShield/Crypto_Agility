@@ -1,0 +1,5 @@
+# Optional M10/M11 extras: the RL planner. The rest of the system runs without these.
+-r requirements.txt
+gymnasium>=0.29
+stable-baselines3>=2.3
+torch>=2.2

@@ -132,3 +132,102 @@ class StateTransitionHistory(Base):
     timestamp = Column(DateTime, default=lambda: datetime.datetime.now(_tz.utc))
 
     service = relationship("Service", back_populates="state_transitions")
+
+
+# --- Planning, execution and experiment records (M7-M11) ---
+
+
+def _now() -> datetime.datetime:
+    return datetime.datetime.now(_tz.utc)
+
+
+class MigrationPlanRecord(Base):
+    """A generated migration plan and the outcome of running it."""
+
+    __tablename__ = "migration_plans"
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    planner = Column(String(50), nullable=False)
+    target_profile = Column(String(50), nullable=False)
+    status = Column(String(50), default="CREATED")  # CREATED, RUNNING, COMPLETED, STOPPED, ROLLED_BACK
+    warnings = Column(JSON, default=list)
+    unplanned = Column(JSON, default=dict)
+    summary = Column(JSON, default=dict)
+    created_at = Column(DateTime, default=_now)
+    finished_at = Column(DateTime, nullable=True)
+
+    steps = relationship("MigrationStepRecord", back_populates="plan", cascade="all, delete-orphan", order_by="MigrationStepRecord.order")
+
+
+class MigrationStepRecord(Base):
+    """One proposed step of a plan (service, from-profile, to-profile) and its result."""
+
+    __tablename__ = "migration_steps"
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    plan_id = Column(String, ForeignKey("migration_plans.id"), nullable=False)
+    order = Column(Integer, nullable=False)
+    service_name = Column(String(100), nullable=False)
+    from_profile = Column(String(50), nullable=False)
+    to_profile = Column(String(50), nullable=False)
+    reason = Column(Text, nullable=True)
+    status = Column(String(50), default="PENDING")  # PENDING, COMPLETED, BLOCKED, ROLLED_BACK, FAILED, SKIPPED
+    result = Column(Text, nullable=True)
+
+    plan = relationship("MigrationPlanRecord", back_populates="steps")
+
+
+class TelemetrySnapshot(Base):
+    """Baseline or post-change telemetry captured for a service during a step."""
+
+    __tablename__ = "telemetry_snapshots"
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    plan_id = Column(String, ForeignKey("migration_plans.id"), nullable=True)
+    step_order = Column(Integer, nullable=True)
+    service_name = Column(String(100), nullable=False)
+    kind = Column(String(20), nullable=False)  # baseline, observation, recovery
+    metrics = Column(JSON, default=dict)
+    verdict = Column(String(20), nullable=True)  # HEALTHY, UNHEALTHY, INCONCLUSIVE
+    captured_at = Column(DateTime, default=_now)
+
+
+class RollbackEvent(Base):
+    """A rollback performed by the orchestrator and whether recovery was verified."""
+
+    __tablename__ = "rollback_events"
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    plan_id = Column(String, ForeignKey("migration_plans.id"), nullable=True)
+    service_name = Column(String(100), nullable=False)
+    reason = Column(Text, nullable=False)
+    snapshot = Column(JSON, default=dict)
+    verified = Column(Boolean, default=False)
+    created_at = Column(DateTime, default=_now)
+
+
+class ExecutionEvent(Base):
+    """Timeline entry: everything the orchestrator decided or did, in order."""
+
+    __tablename__ = "execution_events"
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    plan_id = Column(String, ForeignKey("migration_plans.id"), nullable=True)
+    seq = Column(Integer, nullable=False, default=0)
+    service_name = Column(String(100), nullable=True)
+    event_type = Column(String(50), nullable=False)
+    message = Column(Text, nullable=False)
+    details = Column(JSON, default=dict)
+    created_at = Column(DateTime, default=_now)
+
+
+class Experiment(Base):
+    """A planner-comparison experiment run (M11)."""
+
+    __tablename__ = "experiments"
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    name = Column(String(100), nullable=False)
+    config = Column(JSON, default=dict)
+    summary = Column(JSON, default=dict)
+    created_at = Column(DateTime, default=_now)

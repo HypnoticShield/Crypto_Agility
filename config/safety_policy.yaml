@@ -1,0 +1,9 @@
+# Deterministic safety policy (M9). A migration step proceeds only if every precondition holds,
+# and it is kept only if the post-change telemetry stays inside these limits.
+max_error_rate: 0.05                 # at most 5% of requests to/from the service may fail
+max_latency_increase_percent: 20     # p95 latency may grow at most 20% over the baseline
+max_handshake_failures: 0            # any new TLS handshake failure is a regression
+observation_window_seconds: 30       # how long to watch after a change
+require_rollback_snapshot: true      # never change what we cannot restore
+require_telemetry: true              # never change what we cannot observe
+inconclusive_is_unhealthy: true      # no data after a change counts as a failure

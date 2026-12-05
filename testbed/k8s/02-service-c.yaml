@@ -7,6 +7,8 @@ metadata:
     app: service-c
     role: workload
     crypto.agility/capability: LEGACY
+    crypto.agility/criticality: LOW
+    crypto.agility/risk: "0.1"
 spec:
   replicas: 1
   selector:
@@ -28,21 +30,39 @@ spec:
               value: "service-c"
             - name: PORT
               value: "8080"
+            - name: TLS_ENABLED
+              value: "true"
+            - name: CRYPTO_PROFILE
+              value: "LEGACY"
+            - name: FAULT_MODE
+              value: "none"
+            - name: CA_CERT_PATH
+              value: "/app/testbed/certs/ca.crt"
           ports:
             - containerPort: 8080
-              name: http
+              name: https
+          volumeMounts:
+            - name: lab-tls
+              mountPath: /app/testbed/certs
+              readOnly: true
           livenessProbe:
             httpGet:
               path: /health
               port: 8080
+              scheme: HTTPS
             initialDelaySeconds: 5
             periodSeconds: 10
           readinessProbe:
             httpGet:
               path: /health
               port: 8080
+              scheme: HTTPS
             initialDelaySeconds: 2
             periodSeconds: 5
+      volumes:
+        - name: lab-tls
+          secret:
+            secretName: lab-tls
 ---
 apiVersion: v1
 kind: Service
@@ -58,4 +78,4 @@ spec:
   ports:
     - port: 8080
       targetPort: 8080
-      name: http
+      name: https

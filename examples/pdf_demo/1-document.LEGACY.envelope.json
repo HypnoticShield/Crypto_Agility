@@ -1,0 +1,25 @@
+{
+  "format": "crypto-agility-pdf-envelope/1",
+  "document_profile": "LEGACY",
+  "pdf_encryption": "RC4-128",
+  "wrap_methods": [
+    "RSA-2048-OAEP-SHA256"
+  ],
+  "wraps": [
+    {
+      "reader": "alice-viewer",
+      "method": "RSA-2048-OAEP-SHA256",
+      "ciphertext": "fmlzoSZQxMofmCr3LuHfOfQL8+S8z10AUwYjeInHLswY5m9e2aWCW8rkkKG6HHUK+XlGmnKUWfHUTlKQtgJkdBTMgZw6hdJZnrTg4JWIDWBtkCw2BDjKNjo5jrVtLLG5TOKpwQjCfDdj6S2qXr6MScql1eTNzT5Efe36k/9lzzYhkTdxQWW0/qivdqM6GxzqUG/Zf7Or0hhurP8xixeDLczRGGcuhKuhafrIwqJy2VSaams9EgcHMm/E5TkYTUfRv5my09G84WkGZO18sLHucybaDHJbD/IhHPNWGSdGFcsMU8Db2Ad1m1d2bLUl5GMmLL1mbZTpEOgBk+lrfFoatw=="
+    },
+    {
+      "reader": "bob-hybrid-viewer",
+      "method": "RSA-2048-OAEP-SHA256",
+      "ciphertext": "kEFlr6XmLRnxwG/sQRApaVSAFWf/Zn7mHbOJo5/ffwLALG3Ki/BORUSJ9oH52jL/dPSpGnwpC8qyhcj5Hf9uRPFHqaiaMYMEafwfyoR5YgRfAOc3yj360xe3kjzW7+gGFv/85tJBKPiUz2SZMm0kLGrTzlyuztn0j5r9xl8jk8tZeGE7cfEMB0u2w9T1aqYKKBcA4bqdzpls9a5wWlqzQus89TjUfUMjZJxqDzuUm4N2pzHUIWkz4LOzXwOpjy2Srjfeuv4MsnulfR5Ypng3w27wJcoB7gWcDFCis/W61iVFfjoEcFE3KD1E34rph3tohuw0blVNRInSJ2ERNgp2AA=="
+    },
+    {
+      "reader": "migration-service",
+      "method": "RSA-2048-OAEP-SHA256",
+      "ciphertext": "f5ApxCAAAx5c7GrL/c8riUm+m1aTBze1OX+dA22i3lNU2QdD/ruIGc3i2L5Am/KzGgE1vVpc651D/lsaQB2JESsnOZV7HwcLIiHcxhX1hyWUSF1iF5AwFgXsTuWSrPnu+nO07RII6NfxHzGeDXTDANyplegWIOA43r7LLx/uYdjURF7P80HgKBceDeGWiKga6+6Cem9o5fZarddp9je86hNQuaUHzHZPED8afmhvJ5MzmMZ9lbgdgQnIZbbZiLlr/GAl7gK6FXmpCkIQYXOfRJABRjyIN1lCug2Yggm/bTTRulMzcN3NWiV7BpeVmGxnbaIe2Py2jrLMdlexzXY9cQ=="
+    }
+  ]
+}

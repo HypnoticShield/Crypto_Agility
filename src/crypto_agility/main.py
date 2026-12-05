@@ -73,6 +73,11 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# M7-M11 routes (planning, telemetry, orchestration, experiments, demos) live in their own modules
+from crypto_agility.routes_migration import router as migration_router  # noqa: E402
+
+app.include_router(migration_router)
+
 # Enable CORS for React frontend
 app.add_middleware(
     CORSMiddleware,

@@ -1,0 +1,94 @@
+
+=== 1. Start environment: API health ===============================
+  status=healthy database=True
+
+=== 2. Run discovery (crypto-testbed namespace, or the built-in testbed fallback) 
+  discovered 4 services in local-k8s
+
+=== 3. Reset simulation to the all-LEGACY start (deterministic) ====
+
+=== 4. Show inventory ==============================================
+  client-service   LEGACY          DISCOVERED  criticality=HIGH
+  service-a        LEGACY          DISCOVERED  criticality=HIGH
+  service-b        LEGACY          DISCOVERED  criticality=MEDIUM
+  service-c        LEGACY          DISCOVERED  criticality=LOW
+
+=== 5. Show dependency graph =======================================
+  client-service -> service-a  (A -> B means A calls B)
+  service-a -> service-b  (A -> B means A calls B)
+  service-a -> service-c  (A -> B means A calls B)
+  DAG=True  leaf-first candidates=['service-b', 'service-c']
+
+=== 6. Generate a migration plan (heuristic planner) ===============
+   1. service-c       LEGACY -> HYBRID_CAPABLE
+   2. service-b       LEGACY -> HYBRID_CAPABLE
+   3. service-a       LEGACY -> HYBRID_CAPABLE
+   4. client-service  LEGACY -> HYBRID_CAPABLE
+   5. service-c       HYBRID_CAPABLE -> MIGRATED
+   6. service-b       HYBRID_CAPABLE -> MIGRATED
+   7. client-service  HYBRID_CAPABLE -> MIGRATED
+   8. service-a       HYBRID_CAPABLE -> MIGRATED
+
+=== 7. Show a compatibility decision: jump service-b LEGACY -> MIGRATED 
+  safe=False
+  blocker: Upstream Caller Conflict: Client enforces TLS 1.2 max with legacy ciphers, but Server requires strict TLS 1.3 (PQC Ready). Handshake will fail (SSL: UNSUPPORTED_PROTOCOL).
+
+=== 8. Execute: closed loop with a fault injected on service-b at MIGRATED 
+  run 1: ROLLED_BACK
+     service-c               LEGACY -> HYBRID_CAPABLE  COMPLETED    service-c now HYBRID_CAPABLE.
+     service-b               LEGACY -> HYBRID_CAPABLE  COMPLETED    service-b now HYBRID_CAPABLE.
+     service-a               LEGACY -> HYBRID_CAPABLE  COMPLETED    service-a now HYBRID_CAPABLE.
+     client-service          LEGACY -> HYBRID_CAPABLE  COMPLETED    client-service now HYBRID_CAPABLE.
+     service-c       HYBRID_CAPABLE -> MIGRATED        COMPLETED    service-c now MIGRATED.
+     service-b       HYBRID_CAPABLE -> MIGRATED        ROLLED_BACK  Error rate 50.0% exceeds the limit of 5.0%.
+  run 2: COMPLETED
+     service-b       HYBRID_CAPABLE -> MIGRATED        COMPLETED    service-b now MIGRATED.
+     client-service  HYBRID_CAPABLE -> MIGRATED        COMPLETED    client-service now MIGRATED.
+     service-a       HYBRID_CAPABLE -> MIGRATED        COMPLETED    service-a now MIGRATED.
+  success=True rollbacks=1 replans=1: All services reached the target profile.
+
+=== 9. Show telemetry captured around the failed step (baseline vs observed) 
+  baseline  verdict=-          requests=120 failures=0 handshake_failures=0 p95=20.0ms
+  observation verdict=UNHEALTHY  requests=120 failures=60 handshake_failures=0 p95=20.0ms
+  recovery  verdict=HEALTHY    requests=120 failures=0 handshake_failures=0 p95=20.0ms
+
+=== 10. Detect failure -> rollback -> verify recovery ===============
+  rollback of service-b: verified=True  reason: Error rate 50.0% exceeds the limit of 5.0%.
+  rollback of service-c: verified=True  reason: TLS handshake failures rose to 60 (baseline 0, allowed increase 0). | Error rate 50.0% exceeds the limit of 5.0%.
+  rollback of service-b: verified=True  reason: Error rate 50.0% exceeds the limit of 5.0%.
+
+=== 11. Stale inventory: inventory wrongly says service-a is already HYBRID 
+  first run: ROLLED_BACK: service-c regressed after moving to MIGRATED and was rolled back: TLS handshake failures rose to 60 (baseline 0, allowed increase 0). | Error rate 50.0% exceeds the limit of 5.0%.
+  after rediscovery + re-plan: success=True (All services reached the target profile.)
+
+=== 12. Show the timeline (last events) =============================
+  STATE         client-service  client-service: MIGRATING -> MONITORING. Observing telemetry for 30s.
+  TELEMETRY     client-service  HEALTHY: Error rate 0.0%, no new handshake failures, latency within limits.
+  STATE         client-service  client-service: MONITORING -> COMPLETED. Verified healthy at MIGRATED.
+  STATE         service-a       service-a: COMPLETED -> PLANNED. Step 5: HYBRID_CAPABLE -> MIGRATED (heuristic planner).
+  STATE         service-a       service-a: PLANNED -> VALIDATING. Running compatibility, executor and policy checks.
+  COMPATIBILITY service-a       Compatible with every caller and dependency.
+  POLICY        service-a       Preconditions met: compatible, snapshot captured, telemetry and executor available.
+  STATE         service-a       service-a: VALIDATING -> MIGRATING. Applying MIGRATED via executor.
+  STATE         service-a       service-a: MIGRATING -> MONITORING. Observing telemetry for 30s.
+  TELEMETRY     service-a       HEALTHY: Error rate 0.0%, no new handshake failures, latency within limits.
+  STATE         service-a       service-a: MONITORING -> COMPLETED. Verified healthy at MIGRATED.
+  RESULT                        All 5 step(s) completed and verified.
+
+=== 13. Planner comparison (10 generated scenarios) =================
+  planner     success  compat  rollbk  downtime
+  manual           0%     3.4     0.6      24.0
+  heuristic       80%     0.0     2.1      84.0
+  rl              90%     0.0     1.6      64.0
+
+=== 14. PDF demo: change a document's encryption legacy -> hybrid -> post-quantum 
+  LEGACY          PDF RC4 128-bit      key wrap RSA-2048-OAEP-SHA256
+                  alice-viewer(LEGACY)=open, bob-hybrid-viewer(HYBRID_CAPABLE)=open
+  HYBRID_CAPABLE  PDF AES-256 (AESV3)  key wrap RSA-2048-OAEP-SHA256 + X25519+ML-KEM-768 / HKDF-SHA256 / AES-256-GCM
+                  alice-viewer(LEGACY)=open, bob-hybrid-viewer(HYBRID_CAPABLE)=open
+  MIGRATED        PDF AES-256 (AESV3)  key wrap X25519+ML-KEM-768 / HKDF-SHA256 / AES-256-GCM
+                  alice-viewer(MIGRATED)=open, bob-hybrid-viewer(HYBRID_CAPABLE)=open, alice-viewer(LEGACY)=LOCKED
+  direct LEGACY -> MIGRATED allowed? False
+  download files from http://localhost:8000/api/pdf-demo/files/<name>: 0-original.pdf, 1-document.LEGACY.envelope.json, 1-document.LEGACY.pdf, 2-document.HYBRID_CAPABLE.envelope.json, 2-document.HYBRID_CAPABLE.pdf, 3-document.MIGRATED.envelope.json, 3-document.MIGRATED.pdf, report.json
+
+Demo complete.

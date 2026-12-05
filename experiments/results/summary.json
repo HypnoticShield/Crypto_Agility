@@ -1,0 +1,47 @@
+{
+  "config": {
+    "seeds": "1000-1049",
+    "scenario_count": 50,
+    "planners": [
+      "manual",
+      "heuristic",
+      "rl"
+    ],
+    "max_replans": 3
+  },
+  "summary": {
+    "manual": {
+      "scenarios": 50,
+      "success_rate": 0.02,
+      "mean_compatibility_failures": 3.74,
+      "mean_rollbacks": 0.22,
+      "mean_replans": 2.98,
+      "mean_steps_executed": 0.52,
+      "mean_downtime_service_seconds": 8.8,
+      "mean_completion_seconds_successful": 400.0,
+      "mean_planning_ms": 0.09
+    },
+    "heuristic": {
+      "scenarios": 50,
+      "success_rate": 0.9,
+      "mean_compatibility_failures": 0.0,
+      "mean_rollbacks": 1.88,
+      "mean_replans": 1.78,
+      "mean_steps_executed": 11.82,
+      "mean_downtime_service_seconds": 75.2,
+      "mean_completion_seconds_successful": 523.56,
+      "mean_planning_ms": 1.28
+    },
+    "rl": {
+      "scenarios": 50,
+      "success_rate": 0.94,
+      "mean_compatibility_failures": 0.0,
+      "mean_rollbacks": 1.68,
+      "mean_replans": 1.62,
+      "mean_steps_executed": 11.66,
+      "mean_downtime_service_seconds": 67.2,
+      "mean_completion_seconds_successful": 519.15,
+      "mean_planning_ms": 9.92
+    }
+  }
+}

@@ -5,8 +5,10 @@ metadata:
   namespace: crypto-testbed
   labels:
     app: client-service
-    role: client
+    role: workload
     crypto.agility/capability: LEGACY
+    crypto.agility/criticality: HIGH
+    crypto.agility/risk: "0.3"
 spec:
   replicas: 1
   selector:
@@ -16,7 +18,7 @@ spec:
     metadata:
       labels:
         app: client-service
-        role: client
+        role: workload
         crypto.agility/capability: LEGACY
     spec:
       containers:
@@ -28,23 +30,43 @@ spec:
               value: "client-service"
             - name: PORT
               value: "8080"
+            - name: TLS_ENABLED
+              value: "true"
+            - name: CRYPTO_PROFILE
+              value: "LEGACY"
+            - name: FAULT_MODE
+              value: "none"
+            - name: CA_CERT_PATH
+              value: "/app/testbed/certs/ca.crt"
             - name: DOWNSTREAM_URLS
-              value: "http://service-a.crypto-testbed.svc.cluster.local:8080/api"
+              value: "https://service-a.crypto-testbed.svc.cluster.local:8080/api"
+            - name: TRAFFIC_INTERVAL_SECONDS
+              value: "1"
           ports:
             - containerPort: 8080
-              name: http
+              name: https
+          volumeMounts:
+            - name: lab-tls
+              mountPath: /app/testbed/certs
+              readOnly: true
           livenessProbe:
             httpGet:
               path: /health
               port: 8080
+              scheme: HTTPS
             initialDelaySeconds: 5
             periodSeconds: 10
           readinessProbe:
             httpGet:
               path: /health
               port: 8080
+              scheme: HTTPS
             initialDelaySeconds: 2
             periodSeconds: 5
+      volumes:
+        - name: lab-tls
+          secret:
+            secretName: lab-tls
 ---
 apiVersion: v1
 kind: Service
@@ -60,4 +82,4 @@ spec:
   ports:
     - port: 8080
       targetPort: 8080
-      name: http
+      name: https

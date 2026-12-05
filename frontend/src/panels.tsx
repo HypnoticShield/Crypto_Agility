@@ -1,0 +1,461 @@
+import React, { useState } from "react";
+
+// Shared helpers ----------------------------------------------------------------------------
+
+async function api<T>(path: string, body?: unknown): Promise<T> {
+  const res = await fetch(path, {
+    method: body === undefined ? "GET" : "POST",
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail ? JSON.stringify(data.detail) : `HTTP ${res.status}`);
+  return data as T;
+}
+
+const statusColour = (s: string) =>
+  s === "COMPLETED" || s === "true"
+    ? "var(--accent-emerald)"
+    : s === "ROLLED_BACK" || s === "BLOCKED"
+    ? "var(--accent-amber)"
+    : s === "FAILED" || s === "false"
+    ? "var(--accent-rose)"
+    : "var(--text-secondary)";
+
+const card: React.CSSProperties = {
+  background: "var(--bg-card)",
+  border: "1px solid var(--border-color)",
+  borderRadius: 8,
+  padding: "1rem",
+  marginBottom: "1rem",
+};
+const page: React.CSSProperties = { padding: "1.25rem", overflowY: "auto", flex: 1 };
+const table: React.CSSProperties = { width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" };
+const cell: React.CSSProperties = { borderBottom: "1px solid var(--border-color)", padding: "0.4rem", textAlign: "left" };
+const select: React.CSSProperties = {
+  background: "var(--bg-secondary)",
+  color: "var(--text-primary)",
+  border: "1px solid var(--border-color)",
+  borderRadius: 6,
+  padding: "0.35rem",
+};
+
+const ErrorLine: React.FC<{ error: string | null }> = ({ error }) =>
+  error ? <p style={{ color: "var(--accent-rose)", marginTop: "0.5rem" }}>{error}</p> : null;
+
+// Migration (M7 + M9) -------------------------------------------------------------------------
+
+interface Step {
+  order: number;
+  service: string;
+  from_profile: string;
+  to_profile: string;
+  reason: string;
+  status?: string;
+  detail?: string;
+}
+interface Plan {
+  planner: string;
+  steps: Step[];
+  unplanned: Record<string, string>;
+  warnings: string[];
+}
+interface Run {
+  plan_id: string;
+  status: string;
+  message: string;
+  steps: Step[];
+}
+interface Loop {
+  planner: string;
+  success: boolean;
+  runs: Run[];
+  replans: number;
+  compatibility_blocks: number;
+  rollbacks: number;
+  steps_executed: number;
+  message: string;
+}
+interface TimelineEvent {
+  service: string | null;
+  type: string;
+  message: string;
+  plan_id: string | null;
+}
+
+export const MigrationPanel: React.FC<{ onChanged: () => void }> = ({ onChanged }) => {
+  const [planner, setPlanner] = useState("heuristic");
+  const [fault, setFault] = useState("");
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const [loop, setLoop] = useState<Loop | null>(null);
+  const [events, setEvents] = useState<TimelineEvent[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const guard = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const generate = () =>
+    guard(async () => setPlan(await api<Plan>("/api/plans/generate", { planner, target_profile: "MIGRATED" })));
+
+  const run = () =>
+    guard(async () => {
+      const body: Record<string, unknown> = { planner, target_profile: "MIGRATED", max_replans: 2 };
+      if (fault) body.fault = { service: fault, mode: "error", on_profile: "MIGRATED" };
+      const result = await api<Loop>("/api/orchestrator/run", body);
+      setLoop(result);
+      const ids = new Set(result.runs.map((r) => r.plan_id));
+      const tl = await api<{ events: TimelineEvent[] }>("/api/orchestrator/timeline?limit=2000");
+      setEvents(tl.events.filter((e) => e.plan_id === null || ids.has(e.plan_id)).slice(-80));
+      onChanged();
+    });
+
+  const reset = () =>
+    guard(async () => {
+      await api("/api/simulation/reset", {});
+      setPlan(null);
+      setLoop(null);
+      setEvents([]);
+      onChanged();
+    });
+
+  const stale = () =>
+    guard(async () => {
+      await api("/api/demo/stale-inventory", { service: "service-a", recorded_profile: "HYBRID_CAPABLE" });
+      onChanged();
+    });
+
+  return (
+    <div style={page}>
+      <div style={card}>
+        <h3 style={{ marginBottom: "0.75rem" }}>Plan and run a migration (simulation mode by default)</h3>
+        <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}>
+          <label>
+            Planner{" "}
+            <select style={select} value={planner} onChange={(e) => setPlanner(e.target.value)}>
+              <option value="manual">manual (runbook)</option>
+              <option value="heuristic">heuristic</option>
+              <option value="rl">rl (PPO)</option>
+            </select>
+          </label>
+          <label>
+            Inject fault on{" "}
+            <select style={select} value={fault} onChange={(e) => setFault(e.target.value)}>
+              <option value="">none</option>
+              <option value="service-b">service-b (errors at MIGRATED)</option>
+              <option value="service-c">service-c (errors at MIGRATED)</option>
+            </select>
+          </label>
+          <button className="btn-action" disabled={busy} onClick={generate}>Generate plan</button>
+          <button className="btn-action" disabled={busy} onClick={run}>Run closed loop</button>
+          <button className="btn-action" disabled={busy} onClick={stale}>Make inventory stale (service-a)</button>
+          <button className="btn-action" disabled={busy} onClick={reset}>Reset to all-LEGACY</button>
+        </div>
+        <ErrorLine error={error} />
+      </div>
+
+      {plan && (
+        <div style={card}>
+          <h4>Proposed plan ({plan.planner})</h4>
+          <table style={table}>
+            <tbody>
+              {plan.steps.map((s) => (
+                <tr key={s.order}>
+                  <td style={cell}>{s.order}</td>
+                  <td style={cell}>{s.service}</td>
+                  <td style={cell}>{s.from_profile} → {s.to_profile}</td>
+                  <td style={{ ...cell, color: "var(--text-secondary)" }}>{s.reason}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {[...plan.warnings, ...Object.entries(plan.unplanned).map(([k, v]) => `${k}: ${v}`)].map((w) => (
+            <p key={w} style={{ color: "var(--accent-amber)" }}>{w}</p>
+          ))}
+        </div>
+      )}
+
+      {loop && (
+        <div style={card}>
+          <h4 style={{ color: loop.success ? "var(--accent-emerald)" : "var(--accent-rose)" }}>
+            {loop.success ? "Migration complete" : "Migration stopped"}: {loop.message}
+          </h4>
+          <p style={{ color: "var(--text-secondary)", margin: "0.4rem 0" }}>
+            {loop.steps_executed} steps executed · {loop.rollbacks} rollbacks · {loop.compatibility_blocks} compatibility
+            blocks · {loop.replans} re-plans
+          </p>
+          {loop.runs.map((r, i) => (
+            <div key={r.plan_id} style={{ marginTop: "0.6rem" }}>
+              <strong>Run {i + 1}</strong>{" "}
+              <span style={{ color: statusColour(r.status) }}>{r.status}</span>
+              <table style={table}>
+                <tbody>
+                  {r.steps.map((s) => (
+                    <tr key={`${r.plan_id}-${s.order}`}>
+                      <td style={cell}>{s.service}</td>
+                      <td style={cell}>{s.from_profile} → {s.to_profile}</td>
+                      <td style={{ ...cell, color: statusColour(s.status || "") }}>{s.status}</td>
+                      <td style={{ ...cell, color: "var(--text-secondary)" }}>{s.detail}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {events.length > 0 && (
+        <div style={card}>
+          <h4>Timeline</h4>
+          <table style={table}>
+            <tbody>
+              {events.map((e, i) => (
+                <tr key={i}>
+                  <td style={{ ...cell, fontFamily: "var(--font-mono)" }}>{e.type}</td>
+                  <td style={cell}>{e.service || ""}</td>
+                  <td style={{ ...cell, color: "var(--text-secondary)" }}>{e.message}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// Experiments (M11) -------------------------------------------------------------------------
+
+type Summary = Record<string, Record<string, number | null>>;
+
+const METRICS: Array<[string, string]> = [
+  ["success_rate", "Success rate"],
+  ["mean_compatibility_failures", "Compatibility blocks"],
+  ["mean_rollbacks", "Rollbacks"],
+  ["mean_replans", "Re-plans"],
+  ["mean_steps_executed", "Steps executed"],
+  ["mean_downtime_service_seconds", "Downtime (service·s)"],
+  ["mean_completion_seconds_successful", "Completion time (s)"],
+  ["mean_planning_ms", "Planning time (ms)"],
+];
+
+export const ExperimentsPanel: React.FC = () => {
+  const [count, setCount] = useState(20);
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [notes, setNotes] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await api<{ summary: Summary; notes: string[] }>("/api/experiments/run", { scenarios: count });
+      setSummary(res.summary);
+      setNotes(res.notes);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const planners = summary ? Object.keys(summary) : [];
+  return (
+    <div style={page}>
+      <div style={card}>
+        <h3>Compare planners on generated scenarios</h3>
+        <p style={{ color: "var(--text-secondary)", margin: "0.4rem 0 0.75rem" }}>
+          Every planner gets the same seeded digital-twin scenarios (seeds from 1000, never used for RL training) and runs
+          through the same orchestrator, compatibility gate and safety policy.
+        </p>
+        <label>
+          Scenarios{" "}
+          <input
+            type="number"
+            min={1}
+            max={50}
+            value={count}
+            onChange={(e) => setCount(Number(e.target.value))}
+            style={{ ...select, width: 70 }}
+          />
+        </label>{" "}
+        <button className="btn-action" disabled={busy} onClick={run}>{busy ? "Running…" : "Run experiment"}</button>
+        <ErrorLine error={error} />
+        {notes.map((n) => (
+          <p key={n} style={{ color: "var(--accent-amber)" }}>{n}</p>
+        ))}
+      </div>
+      {summary && (
+        <div style={card}>
+          <table style={table}>
+            <thead>
+              <tr>
+                <th style={cell}>Metric (mean per scenario)</th>
+                {planners.map((p) => (
+                  <th key={p} style={cell}>{p}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {METRICS.map(([key, label]) => {
+                const values = planners.map((p) => summary[p][key]);
+                const peak = Math.max(...values.map((v) => v ?? 0), 1e-9);
+                return (
+                  <tr key={key}>
+                    <td style={cell}>{label}</td>
+                    {values.map((v, i) => (
+                      <td key={planners[i]} style={cell}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                          <div
+                            style={{
+                              height: 8,
+                              width: `${((v ?? 0) / peak) * 80}px`,
+                              background: "var(--accent-cyan)",
+                              borderRadius: 4,
+                            }}
+                          />
+                          {v === null ? "n/a" : key === "success_rate" ? `${Math.round(v * 100)}%` : v}
+                        </div>
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// PDF demo ------------------------------------------------------------------------------------
+
+interface ReaderResult {
+  reader: string;
+  reader_profile: string;
+  opened: boolean;
+  reason: string;
+  text_preview: string;
+}
+interface Stage {
+  title: string;
+  profile: string;
+  pdf_encryption: { cipher: string; V: number; R: number };
+  envelope_methods: string[];
+  pdf_bytes: number;
+  envelope_bytes: number;
+  readers: ReaderResult[];
+  files: string[];
+  demo_password?: string;
+}
+interface PdfReport {
+  blocked_jump: { attempted: string; allowed: boolean; blockers: string[] };
+  stages: Stage[];
+  downloads: string[];
+  note: string;
+}
+
+const PROFILE_COLOUR: Record<string, string> = {
+  LEGACY: "var(--accent-rose)",
+  HYBRID_CAPABLE: "var(--accent-amber)",
+  MIGRATED: "var(--accent-emerald)",
+};
+
+export const PdfDemoPanel: React.FC = () => {
+  const [file, setFile] = useState<File | null>(null);
+  const [report, setReport] = useState<PdfReport | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      let pdf_base64: string | undefined;
+      if (file) {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        let binary = "";
+        for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        pdf_base64 = btoa(binary);
+      }
+      setReport(await api<PdfReport>("/api/pdf-demo/run", { pdf_base64, reveal_passwords: true }));
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div style={page}>
+      <div style={card}>
+        <h3>Change the encryption of a PDF: legacy → hybrid → post-quantum</h3>
+        <p style={{ color: "var(--text-secondary)", margin: "0.4rem 0 0.75rem" }}>
+          The PDF itself moves from RC4-128 to AES-256, and the key that unlocks it moves from an RSA-2048 wrap to an
+          X25519 + ML-KEM-768 hybrid wrap. Readers are treated like callers, so the same compatibility gate applies.
+        </p>
+        <input type="file" accept="application/pdf" onChange={(e) => setFile(e.target.files?.[0] || null)} />{" "}
+        <button className="btn-action" disabled={busy} onClick={run}>
+          {busy ? "Encrypting…" : file ? "Run on my PDF" : "Run on sample PDF"}
+        </button>
+        <ErrorLine error={error} />
+      </div>
+
+      {report &&
+        report.stages.map((st, i) => (
+          <div key={st.profile} style={{ ...card, borderLeft: `4px solid ${PROFILE_COLOUR[st.profile]}` }}>
+            <h4 style={{ color: PROFILE_COLOUR[st.profile] }}>
+              {i + 1}. {st.title} ({st.profile})
+            </h4>
+            <div className="meta-group" style={{ marginTop: "0.5rem" }}>
+              <span className="meta-label">PDF encryption</span>
+              <span className="meta-value">
+                {st.pdf_encryption.cipher} · /V {st.pdf_encryption.V} /R {st.pdf_encryption.R} · {st.pdf_bytes} bytes
+              </span>
+            </div>
+            <div className="meta-group">
+              <span className="meta-label">Key envelope</span>
+              <span className="meta-value">{st.envelope_methods.join(" + ")} · {st.envelope_bytes} bytes</span>
+            </div>
+            {st.readers.map((r, j) => (
+              <p key={j} style={{ margin: "0.25rem 0", color: r.opened ? "var(--accent-emerald)" : "var(--accent-rose)" }}>
+                {r.opened ? "✔ opens" : "✖ locked out"} — {r.reader} ({r.reader_profile} software):{" "}
+                <span style={{ color: "var(--text-secondary)" }}>{r.reason}</span>
+              </p>
+            ))}
+            <p style={{ marginTop: "0.5rem" }}>
+              {st.files.map((f) => (
+                <a key={f} href={`/api/pdf-demo/files/${f}`} style={{ color: "var(--accent-cyan)", marginRight: 12 }}>
+                  {f}
+                </a>
+              ))}
+            </p>
+            {st.demo_password && (
+              <p style={{ color: "var(--text-muted)", fontSize: "0.8rem" }}>
+                Demo password to open this file in a PDF viewer: <code>{st.demo_password}</code>
+              </p>
+            )}
+            {i === 0 && (
+              <p style={{ marginTop: "0.6rem", color: "var(--accent-amber)" }}>
+                Tried {report.blocked_jump.attempted}: {report.blocked_jump.allowed ? "allowed" : "blocked"} —{" "}
+                {report.blocked_jump.blockers.join("; ")}
+              </p>
+            )}
+          </div>
+        ))}
+      {report && <p style={{ color: "var(--text-muted)" }}>{report.note}</p>}
+    </div>
+  );
+};

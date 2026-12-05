@@ -1,0 +1,78 @@
+# Minimal Prometheus for the testbed: scrapes /metrics of every workload over HTTPS (lab CA).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: crypto-testbed
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 5s
+      evaluation_interval: 5s
+    scrape_configs:
+      - job_name: workloads
+        scheme: https
+        tls_config:
+          insecure_skip_verify: true   # lab certificates only
+        metrics_path: /metrics
+        static_configs:
+          - targets: ["client-service.crypto-testbed.svc.cluster.local:8080"]
+            labels:
+              service: client-service
+          - targets: ["service-a.crypto-testbed.svc.cluster.local:8080"]
+            labels:
+              service: service-a
+          - targets: ["service-b.crypto-testbed.svc.cluster.local:8080"]
+            labels:
+              service: service-b
+          - targets: ["service-c.crypto-testbed.svc.cluster.local:8080"]
+            labels:
+              service: service-c
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus
+  namespace: crypto-testbed
+  labels:
+    app: prometheus
+    role: monitoring
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: prometheus
+  template:
+    metadata:
+      labels:
+        app: prometheus
+        role: monitoring
+    spec:
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v2.54.1
+          args:
+            - --config.file=/etc/prometheus/prometheus.yml
+            - --storage.tsdb.retention.time=2h
+          ports:
+            - containerPort: 9090
+          volumeMounts:
+            - name: config
+              mountPath: /etc/prometheus
+      volumes:
+        - name: config
+          configMap:
+            name: prometheus-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus
+  namespace: crypto-testbed
+spec:
+  type: ClusterIP
+  selector:
+    app: prometheus
+  ports:
+    - port: 9090
+      targetPort: 9090

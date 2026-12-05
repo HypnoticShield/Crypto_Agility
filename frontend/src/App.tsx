@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import cytoscape, { Core, EventObject } from "cytoscape";
+import { ExperimentsPanel, MigrationPanel, PdfDemoPanel } from "./panels";
 
 interface GraphData {
   node_count: number;
@@ -51,7 +52,7 @@ export const App: React.FC = () => {
   const [selectedNode, setSelectedNode] = useState<any | null>(null);
   const [impactData, setImpactData] = useState<ServiceImpact | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [activeTab, setActiveTab] = useState<"graph" | "inventory">("graph");
+  const [activeTab, setActiveTab] = useState<"graph" | "migration" | "experiments" | "pdf">("graph");
 
   const fetchGraph = async () => {
     setIsLoading(true);
@@ -217,9 +218,31 @@ export const App: React.FC = () => {
           >
             Dependency Graph
           </button>
+          <button
+            className={`nav-tab ${activeTab === "migration" ? "active" : ""}`}
+            onClick={() => setActiveTab("migration")}
+          >
+            Migration
+          </button>
+          <button
+            className={`nav-tab ${activeTab === "experiments" ? "active" : ""}`}
+            onClick={() => setActiveTab("experiments")}
+          >
+            Experiments
+          </button>
+          <button
+            className={`nav-tab ${activeTab === "pdf" ? "active" : ""}`}
+            onClick={() => setActiveTab("pdf")}
+          >
+            PDF Demo
+          </button>
         </div>
       </header>
 
+      {activeTab === "migration" && <MigrationPanel onChanged={fetchGraph} />}
+      {activeTab === "experiments" && <ExperimentsPanel />}
+      {activeTab === "pdf" && <PdfDemoPanel />}
+      {activeTab === "graph" && (
       <div className="main-content">
         <div className="graph-container">
           <div className="graph-toolbar">
@@ -317,6 +340,7 @@ export const App: React.FC = () => {
           )}
         </aside>
       </div>
+      )}
     </div>
   );
 };

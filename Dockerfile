@@ -17,8 +17,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+# Optional RL planner (M10): docker build --build-arg WITH_RL=true .
+ARG WITH_RL=false
+COPY requirements-rl.txt .
+RUN if [ "$WITH_RL" = "true" ]; then pip install --no-cache-dir -r requirements-rl.txt; fi
+
 # Copy application source code
 COPY src/ /app/src/
+COPY config/ /app/config/
+COPY models/ /app/models/
 
 # Expose FastAPI port
 EXPOSE 8000

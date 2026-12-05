@@ -1,0 +1,192 @@
+{
+  "ladder": [
+    "LEGACY",
+    "HYBRID_CAPABLE",
+    "MIGRATED"
+  ],
+  "blocked_jump": {
+    "attempted": "LEGACY -> MIGRATED",
+    "allowed": false,
+    "blockers": [
+      "Upstream Caller Conflict: Client enforces TLS 1.2 max with legacy ciphers, but Server requires strict TLS 1.3 (PQC Ready). Handshake will fail (SSL: UNSUPPORTED_PROTOCOL)."
+    ]
+  },
+  "stages": [
+    {
+      "title": "Protected with legacy crypto",
+      "profile": "LEGACY",
+      "pdf_encryption": {
+        "encrypted": true,
+        "V": 2,
+        "R": 3,
+        "cipher": "RC4 128-bit"
+      },
+      "envelope_methods": [
+        "RSA-2048-OAEP-SHA256"
+      ],
+      "pdf_bytes": 1123,
+      "envelope_bytes": 1545,
+      "readers": [
+        {
+          "reader": "alice-viewer",
+          "reader_profile": "LEGACY",
+          "document_profile": "LEGACY",
+          "opened": true,
+          "method": "RSA-2048-OAEP-SHA256",
+          "reason": "Unwrapped the document key with RSA-2048-OAEP-SHA256 and decrypted RC4-128.",
+          "text_preview": "CONFIDENTIAL - Crypto Agility Orchestrator demo",
+          "compatibility_says": "compatible"
+        },
+        {
+          "reader": "bob-hybrid-viewer",
+          "reader_profile": "HYBRID_CAPABLE",
+          "document_profile": "LEGACY",
+          "opened": true,
+          "method": "RSA-2048-OAEP-SHA256",
+          "reason": "Unwrapped the document key with RSA-2048-OAEP-SHA256 and decrypted RC4-128.",
+          "text_preview": "CONFIDENTIAL - Crypto Agility Orchestrator demo",
+          "compatibility_says": "compatible"
+        }
+      ],
+      "demo_password": "2wWPZJdiyt3F7vjfBZWJaWd6q_slqzYg",
+      "files": [
+        "examples/pdf_demo/1-document.LEGACY.pdf",
+        "examples/pdf_demo/1-document.LEGACY.envelope.json"
+      ]
+    },
+    {
+      "title": "Migrated to hybrid (both readers still work)",
+      "profile": "HYBRID_CAPABLE",
+      "pdf_encryption": {
+        "encrypted": true,
+        "V": 5,
+        "R": 6,
+        "cipher": "AES-256 (AESV3)"
+      },
+      "envelope_methods": [
+        "RSA-2048-OAEP-SHA256",
+        "X25519+ML-KEM-768 / HKDF-SHA256 / AES-256-GCM"
+      ],
+      "pdf_bytes": 1496,
+      "envelope_bytes": 5192,
+      "readers": [
+        {
+          "reader": "alice-viewer",
+          "reader_profile": "LEGACY",
+          "document_profile": "HYBRID_CAPABLE",
+          "opened": true,
+          "method": "RSA-2048-OAEP-SHA256",
+          "reason": "Unwrapped the document key with RSA-2048-OAEP-SHA256 and decrypted AES-256.",
+          "text_preview": "CONFIDENTIAL - Crypto Agility Orchestrator demo",
+          "compatibility_says": "compatible"
+        },
+        {
+          "reader": "bob-hybrid-viewer",
+          "reader_profile": "HYBRID_CAPABLE",
+          "document_profile": "HYBRID_CAPABLE",
+          "opened": true,
+          "method": "X25519+ML-KEM-768 / HKDF-SHA256 / AES-256-GCM",
+          "reason": "Unwrapped the document key with X25519+ML-KEM-768 / HKDF-SHA256 / AES-256-GCM and decrypted AES-256.",
+          "text_preview": "CONFIDENTIAL - Crypto Agility Orchestrator demo",
+          "compatibility_says": "compatible"
+        }
+      ],
+      "demo_password": "UOVi2sIuLRgwGhQAumGelpzZywVWmpeY",
+      "files": [
+        "examples/pdf_demo/2-document.HYBRID_CAPABLE.pdf",
+        "examples/pdf_demo/2-document.HYBRID_CAPABLE.envelope.json"
+      ]
+    },
+    {
+      "title": "Migrated to post-quantum (Alice upgraded her viewer)",
+      "profile": "MIGRATED",
+      "pdf_encryption": {
+        "encrypted": true,
+        "V": 5,
+        "R": 6,
+        "cipher": "AES-256 (AESV3)"
+      },
+      "envelope_methods": [
+        "X25519+ML-KEM-768 / HKDF-SHA256 / AES-256-GCM"
+      ],
+      "pdf_bytes": 1496,
+      "envelope_bytes": 5580,
+      "readers": [
+        {
+          "reader": "alice-viewer",
+          "reader_profile": "MIGRATED",
+          "document_profile": "MIGRATED",
+          "opened": true,
+          "method": "X25519+ML-KEM-768 / HKDF-SHA256 / AES-256-GCM",
+          "reason": "Unwrapped the document key with X25519+ML-KEM-768 / HKDF-SHA256 / AES-256-GCM and decrypted AES-256.",
+          "text_preview": "CONFIDENTIAL - Crypto Agility Orchestrator demo",
+          "compatibility_says": "compatible"
+        },
+        {
+          "reader": "bob-hybrid-viewer",
+          "reader_profile": "HYBRID_CAPABLE",
+          "document_profile": "MIGRATED",
+          "opened": true,
+          "method": "X25519+ML-KEM-768 / HKDF-SHA256 / AES-256-GCM",
+          "reason": "Unwrapped the document key with X25519+ML-KEM-768 / HKDF-SHA256 / AES-256-GCM and decrypted AES-256.",
+          "text_preview": "CONFIDENTIAL - Crypto Agility Orchestrator demo",
+          "compatibility_says": "compatible"
+        },
+        {
+          "reader": "alice-viewer",
+          "reader_profile": "LEGACY",
+          "document_profile": "MIGRATED",
+          "opened": false,
+          "method": null,
+          "reason": "No key wrap this reader accepts (document offers ['X25519+ML-KEM-768 / HKDF-SHA256 / AES-256-GCM']; reader accepts ['RSA-2048-OAEP-SHA256']).",
+          "text_preview": "",
+          "compatibility_says": "incompatible"
+        }
+      ],
+      "demo_password": "5-FPSGl58nel38SS9xwGxzg3VFqaguV-",
+      "files": [
+        "examples/pdf_demo/3-document.MIGRATED.pdf",
+        "examples/pdf_demo/3-document.MIGRATED.envelope.json"
+      ]
+    }
+  ],
+  "readers": [
+    {
+      "name": "alice-viewer",
+      "profile": "LEGACY",
+      "accepts": [
+        "RSA-2048-OAEP-SHA256"
+      ],
+      "rsa_public_key_bytes": 294
+    },
+    {
+      "name": "alice-viewer",
+      "profile": "MIGRATED",
+      "accepts": [
+        "X25519+ML-KEM-768 / HKDF-SHA256 / AES-256-GCM"
+      ],
+      "mlkem_public_key_bytes": 1184
+    },
+    {
+      "name": "bob-hybrid-viewer",
+      "profile": "HYBRID_CAPABLE",
+      "accepts": [
+        "RSA-2048-OAEP-SHA256",
+        "X25519+ML-KEM-768 / HKDF-SHA256 / AES-256-GCM"
+      ],
+      "rsa_public_key_bytes": 294,
+      "mlkem_public_key_bytes": 1184
+    },
+    {
+      "name": "migration-service",
+      "profile": "HYBRID_CAPABLE",
+      "accepts": [
+        "RSA-2048-OAEP-SHA256",
+        "X25519+ML-KEM-768 / HKDF-SHA256 / AES-256-GCM"
+      ],
+      "rsa_public_key_bytes": 294,
+      "mlkem_public_key_bytes": 1184
+    }
+  ],
+  "note": "Keys were generated in memory for this run and never written to disk."
+}

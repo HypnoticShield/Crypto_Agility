@@ -14,6 +14,9 @@ alembic>=1.13.0,<2.0.0
 # Graph Analytics
 networkx>=3.3.0,<4.0.0
 
+# Safety policy file
+PyYAML>=6.0
+
 # Infrastructure & Kubernetes
 kubernetes>=31.0.0,<32.0.0
 
@@ -24,3 +27,8 @@ prometheus-client>=0.20.0,<1.0.0
 pytest>=8.3.0,<9.0.0
 pytest-asyncio>=0.24.0,<1.0.0
 httpx>=0.27.0,<1.0.0
+
+# PDF crypto-migration demo (requested by the project owner): ML-KEM-768, X25519, RSA-OAEP,
+# AES-GCM and HKDF come from `cryptography`; PDF encryption from `pypdf`.
+cryptography>=44.0.0
+pypdf>=5.0.0
