@@ -48,6 +48,12 @@ def reset_twin() -> None:
     _twin = None
 
 
+def refresh_from_twin(db: Session) -> None:
+    """After a simulated rescan, record what the running twin (if any) actually uses."""
+    if _twin is not None:
+        build_adapters("simulation", db)[2]()
+
+
 def build_adapters(mode: str, db: Session):
     """Returns (executor, telemetry, refresh_inventory) for the execution mode."""
     if mode == "kubernetes":
@@ -148,10 +154,11 @@ async def run_orchestrator(req: RunRequest, db: Session = Depends(get_db)) -> Lo
     def get_state(_states):
         return planning_state_from_db(db, req.target_profile)
 
-    result = await orch.run_closed_loop(planner, get_state, refresh_inventory=refresh, max_replans=req.max_replans)
-    from crypto_agility.quantum_risk import record_snapshot
+    from crypto_agility.quantum_risk import current_profiles, record_run
 
-    record_snapshot(db, f"{req.planner} run: {'complete' if result.success else 'stopped'}")
+    start = current_profiles(db)
+    result = await orch.run_closed_loop(planner, get_state, refresh_inventory=refresh, max_replans=req.max_replans)
+    record_run(db, start, result)
     return result
 
 
@@ -214,9 +221,9 @@ def reset_simulation(db: Session = Depends(get_db)) -> Dict[str, Any]:
     db.commit()
     reset_twin()
     get_twin(db)
-    from crypto_agility.quantum_risk import record_snapshot
+    from crypto_agility.quantum_risk import record_reset
 
-    record_snapshot(db, "reset to all-LEGACY")
+    record_reset(db)
     return {"status": "reset", "services": [s.name for s in db.query(Service).all()]}
 
 
