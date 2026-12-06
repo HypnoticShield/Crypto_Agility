@@ -1,10 +1,11 @@
 import React, { useState } from "react";
 import { FileUp, FlaskConical, Play, RotateCcw, Route, TimerReset, Wand2 } from "lucide-react";
 import SpotlightCard from "./components/reactbits/SpotlightCard";
+import { Frame, framesFromLoop, ReplayGraph, useGraphTopology } from "./replay";
 
 // Shared helpers ----------------------------------------------------------------------------
 
-async function api<T>(path: string, body?: unknown): Promise<T> {
+export async function api<T>(path: string, body?: unknown): Promise<T> {
   const res = await fetch(path, {
     method: body === undefined ? "GET" : "POST",
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
@@ -15,7 +16,7 @@ async function api<T>(path: string, body?: unknown): Promise<T> {
   return data as T;
 }
 
-const statusColour = (s: string) =>
+export const statusColour = (s: string) =>
   s === "COMPLETED" || s === "true"
     ? "var(--accent-emerald)"
     : s === "ROLLED_BACK" || s === "BLOCKED"
@@ -25,7 +26,7 @@ const statusColour = (s: string) =>
     : "var(--text-secondary)";
 
 // Glassy Dune panel built on React Bits SpotlightCard (orange light follows the pointer).
-const GlassCard: React.FC<{ children: React.ReactNode; style?: React.CSSProperties }> = ({ children, style }) => (
+export const GlassCard: React.FC<{ children: React.ReactNode; style?: React.CSSProperties }> = ({ children, style }) => (
   <SpotlightCard
     className="glass-card"
     spotlightColor="#fb923c"
@@ -45,7 +46,7 @@ const GlassCard: React.FC<{ children: React.ReactNode; style?: React.CSSProperti
   </SpotlightCard>
 );
 
-const ErrorLine: React.FC<{ error: string | null }> = ({ error }) =>
+export const ErrorLine: React.FC<{ error: string | null }> = ({ error }) =>
   error ? <p style={{ color: "var(--accent-rose)", marginTop: "0.5rem" }}>{error}</p> : null;
 
 // Migration (M7 + M9) -------------------------------------------------------------------------
@@ -94,6 +95,9 @@ export const MigrationPanel: React.FC<{ onChanged: () => void }> = ({ onChanged 
   const [plan, setPlan] = useState<Plan | null>(null);
   const [loop, setLoop] = useState<Loop | null>(null);
   const [events, setEvents] = useState<TimelineEvent[]>([]);
+  const [frames, setFrames] = useState<Frame[] | null>(null);
+  const [topoKey, setTopoKey] = useState(0);
+  const topo = useGraphTopology(topoKey);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -116,8 +120,14 @@ export const MigrationPanel: React.FC<{ onChanged: () => void }> = ({ onChanged 
     guard(async () => {
       const body: Record<string, unknown> = { planner, target_profile: "MIGRATED", max_replans: 2 };
       if (fault) body.fault = { service: fault, mode: "error", on_profile: "MIGRATED" };
+      const before = await api<any>("/api/graph");
+      const start: Record<string, string> = Object.fromEntries(
+        before.elements.nodes.map((n: any) => [n.data.name, n.data.crypto_profile])
+      );
       const result = await api<Loop>("/api/orchestrator/run", body);
       setLoop(result);
+      setFrames(framesFromLoop(result, start));
+      setTopoKey((k) => k + 1);
       const ids = new Set(result.runs.map((r) => r.plan_id));
       const tl = await api<{ events: TimelineEvent[] }>("/api/orchestrator/timeline?limit=2000");
       setEvents(tl.events.filter((e) => e.plan_id === null || ids.has(e.plan_id)).slice(-80));
@@ -130,6 +140,8 @@ export const MigrationPanel: React.FC<{ onChanged: () => void }> = ({ onChanged 
       setPlan(null);
       setLoop(null);
       setEvents([]);
+      setFrames(null);
+      setTopoKey((k) => k + 1);
       onChanged();
     });
 
@@ -179,6 +191,17 @@ export const MigrationPanel: React.FC<{ onChanged: () => void }> = ({ onChanged 
         </div>
         <ErrorLine error={error} />
       </GlassCard>
+
+      {frames && topo && (
+        <GlassCard>
+          <h4>Live replay</h4>
+          <p className="card-lead" style={{ marginTop: 0 }}>
+            Every step of the run, in order. Nodes flash red on a rollback and amber when the compatibility gate blocks a
+            step; connections turn solid green once both ends negotiate ML-KEM.
+          </p>
+          <ReplayGraph services={topo.services} edges={topo.edges} frames={frames} height={340} />
+        </GlassCard>
+      )}
 
       {plan && (
         <GlassCard>

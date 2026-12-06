@@ -148,7 +148,11 @@ async def run_orchestrator(req: RunRequest, db: Session = Depends(get_db)) -> Lo
     def get_state(_states):
         return planning_state_from_db(db, req.target_profile)
 
-    return await orch.run_closed_loop(planner, get_state, refresh_inventory=refresh, max_replans=req.max_replans)
+    result = await orch.run_closed_loop(planner, get_state, refresh_inventory=refresh, max_replans=req.max_replans)
+    from crypto_agility.quantum_risk import record_snapshot
+
+    record_snapshot(db, f"{req.planner} run: {'complete' if result.success else 'stopped'}")
+    return result
 
 
 @router.get("/api/orchestrator/plans", tags=["Orchestration"], summary="List executed plans")
@@ -210,6 +214,9 @@ def reset_simulation(db: Session = Depends(get_db)) -> Dict[str, Any]:
     db.commit()
     reset_twin()
     get_twin(db)
+    from crypto_agility.quantum_risk import record_snapshot
+
+    record_snapshot(db, "reset to all-LEGACY")
     return {"status": "reset", "services": [s.name for s in db.query(Service).all()]}
 
 
