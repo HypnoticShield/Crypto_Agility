@@ -78,6 +78,11 @@ from crypto_agility.routes_migration import router as migration_router  # noqa: 
 
 app.include_router(migration_router)
 
+# Insights: quantum risk, RL explainability, chaos mode, compliance report, real PQC lab
+from crypto_agility.routes_insights import router as insights_router  # noqa: E402
+
+app.include_router(insights_router)
+
 # Enable CORS for React frontend
 app.add_middleware(
     CORSMiddleware,

@@ -25,6 +25,7 @@ LEGACY ──▶ HYBRID_CAPABLE ──▶ MIGRATED           (one rung per step;
 | M11 | Planner comparison experiments (CSV, JSON, SVG charts, report) |
 | M12 | Documentation, SRS, deterministic demo script |
 | Demo | PDF encryption migration: RC4 + RSA → AES-256 + RSA/hybrid → AES-256 + X25519/ML-KEM-768 |
+| Insights | Real PQC TLS lab (Docker, OpenSSL 3.5: X25519MLKEM768 + ML-DSA-65), live migration replay, chaos mode, RL explainability, quantum (HNDL) risk dashboard, compliance PDF (FIPS 203/204/205, NIST IR 8547, CNSA 2.0) |
 
 ## Quick start (laptop, no cluster needed)
 
@@ -60,7 +61,15 @@ python scripts/demo.py           # with the API running; --pause to step through
 
 It runs: health → discovery → inventory → graph → plan → compatibility decision → execute with an injected fault → telemetry → detection → rollback → recovery → stale-inventory case → timeline → planner comparison → PDF encryption migration. Expected output: `examples/demo_output.txt`.
 
-In the dashboard: **Dependency Graph** (Scan Testbed), **Migration** (pick planner, optionally inject a fault or make the inventory stale, Run closed loop, read the timeline), **Experiments**, **PDF Demo**.
+In the dashboard: **Dependency Graph** (Scan Testbed), **Migration** (pick planner, optionally inject a fault or make the inventory stale, Run closed loop, watch the animated replay and read the timeline), **Chaos**, **Quantum Risk** (with the compliance PDF), **RL Insight**, **PQC Lab**, **Experiments**, **PDF Demo**. See `docs/insights.md`.
+
+## Real post-quantum TLS lab (optional, needs Docker)
+
+```bash
+docker compose -f testbed/pqc/docker-compose.yml up -d --build   # or press "Start lab" on the PQC Lab tab
+```
+
+Five Alpine containers run OpenSSL 3.5, which has ML-KEM (FIPS 203) and ML-DSA (FIPS 204) built in. Four mirror the testbed services and follow their crypto profile; the PQC Lab tab copies the inventory onto them and performs real TLS handshakes along every dependency (negotiated group, signature, latency), and benchmarks X25519 against X25519MLKEM768, MLKEM768, SecP384r1MLKEM1024 and MLKEM1024. Without Docker the tab says so and everything else runs in simulation mode.
 
 PDF demo on its own:
 
@@ -102,6 +111,7 @@ The Kubernetes mode is covered by unit tests against a fake API; it has not been
 | `docs/testing.md` | Test suite and results |
 | `docs/rl.md` | RL environment, training, planner comparison |
 | `docs/pdf-demo.md` | PDF encryption migration |
+| `docs/insights.md` | PQC lab, replay, chaos mode, RL explainability, quantum risk model, compliance report |
 | `docs/programming-concepts.md`, `docs/libraries.md` | Concepts and library choices |
 | `docs/compatibility-engine.md`, `docs/crypto-profiles.md`, `docs/dependency-graph.md`, `docs/discovery-inventory.md`, `docs/testbed.md` | Module details from M2–M6 |
 
@@ -110,11 +120,14 @@ The Kubernetes mode is covered by unit tests against a fake API; it has not been
 - Prototype scale: one namespace, a 4-service testbed, RL limited to 8 services.
 - Experiments and RL use the digital twin; telemetry there is synthetic.
 - No authentication on the API; fault-injection endpoints are for demos (`ALLOW_FAULT_INJECTION=false` disables them).
-- `MIGRATED` means "TLS 1.3 only, PQC-ready"; the testbed does not negotiate a PQC key exchange in TLS itself (that depends on the OpenSSL build). The PDF demo does use real ML-KEM-768.
+- `MIGRATED` means "TLS 1.3 only, PQC-ready". The Kubernetes testbed does not negotiate a PQC key exchange in TLS itself (that depends on its OpenSSL build); the Docker PQC lab and the PDF demo do use real ML-KEM.
+- Lab handshake latency is measured with `openssl s_client` inside a container, so it includes process start-up (measured separately and subtracted). Use it to compare groups, not as an absolute benchmark.
+- The quantum risk score is a transparent model (Mosca's inequality, edge-level exposure) with editable assumptions, not a threat assessment. The compliance PDF is an engineering readiness report, not a certification.
 
 ## Future work (not implemented)
 
-- Live end-to-end run on a cluster with PQC-enabled OpenSSL (e.g. X25519MLKEM768 groups).
+- Drive the Kubernetes testbed itself with PQC-enabled OpenSSL so the cluster (not only the Docker lab) negotiates X25519MLKEM768.
+- CNSA 2.0 parameter sets (ML-KEM-1024, ML-DSA-87) as a fourth profile.
 - Canary / percentage rollouts instead of whole-Deployment changes.
 - Multi-namespace and multi-cluster planning.
 - Action-masked training (MaskablePPO) and larger scenario families.

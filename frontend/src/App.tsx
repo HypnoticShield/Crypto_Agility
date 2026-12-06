@@ -1,15 +1,33 @@
 import React, { useEffect, useRef, useState } from "react";
 import cytoscape, { Core, EventObject } from "cytoscape";
-import { FileLock2, FlaskConical, Loader2, Network, Radar, RefreshCw, Route, ShieldHalf } from "lucide-react";
+import {
+  BrainCircuit,
+  FileLock2,
+  Flame,
+  FlaskConical,
+  Loader2,
+  Network,
+  Radar,
+  RefreshCw,
+  Route,
+  ShieldAlert,
+  ShieldHalf,
+  Zap,
+} from "lucide-react";
 import { ExperimentsPanel, MigrationPanel, PdfDemoPanel } from "./panels";
+import { ChaosPanel, PqcLabPanel, RiskPanel, RlInsightPanel } from "./insights";
 import GradientWaves from "./components/reactbits/GradientWaves";
 import ShinyText from "./components/reactbits/ShinyText";
 
-type Tab = "graph" | "migration" | "experiments" | "pdf";
+type Tab = "graph" | "migration" | "chaos" | "risk" | "rl" | "lab" | "experiments" | "pdf";
 
 const TABS: Array<{ id: Tab; label: string; icon: React.ReactNode }> = [
   { id: "graph", label: "Dependency Graph", icon: <Network size={16} /> },
   { id: "migration", label: "Migration", icon: <Route size={16} /> },
+  { id: "chaos", label: "Chaos", icon: <Flame size={16} /> },
+  { id: "risk", label: "Quantum Risk", icon: <ShieldAlert size={16} /> },
+  { id: "rl", label: "RL Insight", icon: <BrainCircuit size={16} /> },
+  { id: "lab", label: "PQC Lab", icon: <Zap size={16} /> },
   { id: "experiments", label: "Experiments", icon: <FlaskConical size={16} /> },
   { id: "pdf", label: "PDF Demo", icon: <FileLock2 size={16} /> },
 ];
@@ -272,6 +290,10 @@ export const App: React.FC = () => {
       </header>
 
       {activeTab === "migration" && <MigrationPanel onChanged={fetchGraph} />}
+      {activeTab === "chaos" && <ChaosPanel />}
+      {activeTab === "risk" && <RiskPanel />}
+      {activeTab === "rl" && <RlInsightPanel />}
+      {activeTab === "lab" && <PqcLabPanel />}
       {activeTab === "experiments" && <ExperimentsPanel />}
       {activeTab === "pdf" && <PdfDemoPanel />}
       {activeTab === "graph" && (
