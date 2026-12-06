@@ -37,12 +37,11 @@ def get_risk(
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     _require_inventory(db)
-    result = quantum_risk.assess(planning_state_from_db(db), crqc_year=crqc_year, migration_years=migration_years)
-    hist = quantum_risk.history(db)
-    if not hist:
-        quantum_risk.record_snapshot(db, "first assessment")
-        hist = quantum_risk.history(db)
-    result["history"] = hist
+    state = planning_state_from_db(db)
+    assumptions = {"crqc_year": crqc_year, "migration_years": migration_years}
+    result = quantum_risk.assess(state, **assumptions)
+    result["unmigrated"] = quantum_risk.unmigrated(state, **assumptions)
+    result["history"] = quantum_risk.history(db, state, **assumptions)
     return result
 
 
@@ -123,12 +122,14 @@ def _plans(db: Session) -> List[Dict[str, Any]]:
 
 @router.get("/api/compliance/report.pdf", tags=["Insights"], summary="Compliance PDF (FIPS 203/204/205, IR 8547, CNSA 2.0)")
 async def compliance_report(lab: bool = Query(True, description="Include real handshake results if the Docker lab runs"),
+                            crqc_year: int = Query(2035, ge=2026, le=2060),
+                            migration_years: float = Query(2.0, ge=0, le=20),
                             db: Session = Depends(get_db)):
     from crypto_agility.compliance import build_report
 
     _require_inventory(db)
     state = planning_state_from_db(db)
-    risk = quantum_risk.assess(state)
+    risk = quantum_risk.assess(state, crqc_year=crqc_year, migration_years=migration_years)
     lab_result = None
     if lab:
         st = await pqc_lab.status()
