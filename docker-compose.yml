@@ -22,6 +22,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        WITH_RL: "true"
     container_name: crypto_agility_api
     depends_on:
       orchestrator-db:
@@ -33,7 +35,16 @@ services:
       HOST: 0.0.0.0
       PORT: 8000
     ports:
-      - "8000:8000"
+      - "${API_PORT:-8000}:8000"
+
+  # Dashboard: http://localhost:3000
+  dashboard:
+    build: ./frontend
+    container_name: crypto_agility_dashboard
+    depends_on:
+      - orchestrator-api
+    ports:
+      - "${DASHBOARD_PORT:-3000}:80"
 
   # Workload Services (Local Docker Compose Simulation)
   service-b:
