@@ -30,7 +30,7 @@ class InventoryService:
     """Service layer managing persistence of discovered assets to PostgreSQL."""
 
     def sync_discovery_report(
-        self, db: Session, report: DiscoveryReportSchema, keep_profiles: bool = False
+        self, db: Session, report: DiscoveryReportSchema
     ) -> List[Service]:
         """
         Synchronizes a discovery report into the database:
@@ -81,8 +81,7 @@ class InventoryService:
                 db.add(svc)
                 db.flush()
             else:
-                if not keep_profiles:
-                    svc.crypto_profile = disc.crypto_profile
+                svc.crypto_profile = disc.crypto_profile
                 svc.criticality = disc.criticality
                 svc.labels = disc.labels
                 svc.tls_enabled = disc.tls_enabled

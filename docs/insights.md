@@ -35,7 +35,7 @@ For each decision: the PPO policy's raw probabilities over all services, the Com
 - **Shelf life x** from criticality: LOW 1, MEDIUM 5, HIGH 10, CRITICAL 25 years.
 - **Mosca**: at risk when x + migration time y > years until a CRQC z. y and the CRQC year are query parameters (defaults 2 years, 2035).
 - **Score** = 100 × exposure × min(1, (x + y) / z).
-- **Readiness** = mean profile rung (0, 50 or 100%). The chart shows one point per migration step since the last reset (`risk_timeline` table). Points store crypto profiles, so they are re-scored when the assumptions change. The report also includes the risk the same system would have without migration.
+- **Readiness** = mean profile rung (0, 50 or 100%). A `readiness_snapshots` row is stored after every migration run and reset, which feeds the chart.
 
 ## 6. Compliance report (`src/crypto_agility/compliance.py`, `GET /api/compliance/report.pdf`)
 
