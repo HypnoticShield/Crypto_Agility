@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { FileUp, FlaskConical, Play, RotateCcw, Route, TimerReset, Wand2 } from "lucide-react";
+import SpotlightCard from "./components/reactbits/SpotlightCard";
 
 // Shared helpers ----------------------------------------------------------------------------
 
@@ -22,23 +24,26 @@ const statusColour = (s: string) =>
     ? "var(--accent-rose)"
     : "var(--text-secondary)";
 
-const card: React.CSSProperties = {
-  background: "var(--bg-card)",
-  border: "1px solid var(--border-color)",
-  borderRadius: 8,
-  padding: "1rem",
-  marginBottom: "1rem",
-};
-const page: React.CSSProperties = { padding: "1.25rem", overflowY: "auto", flex: 1 };
-const table: React.CSSProperties = { width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" };
-const cell: React.CSSProperties = { borderBottom: "1px solid var(--border-color)", padding: "0.4rem", textAlign: "left" };
-const select: React.CSSProperties = {
-  background: "var(--bg-secondary)",
-  color: "var(--text-primary)",
-  border: "1px solid var(--border-color)",
-  borderRadius: 6,
-  padding: "0.35rem",
-};
+// Glassy Dune panel built on React Bits SpotlightCard (orange light follows the pointer).
+const GlassCard: React.FC<{ children: React.ReactNode; style?: React.CSSProperties }> = ({ children, style }) => (
+  <SpotlightCard
+    className="glass-card"
+    spotlightColor="#fb923c"
+    intensity={0.12}
+    borderGlow={0.5}
+    spotlightSize={320}
+    style={
+      {
+        "--spotlight-card-surface": "var(--bg-card)",
+        "--spotlight-card-border": "var(--border-color)",
+        "--spotlight-card-shadow": "var(--shadow)",
+        ...style,
+      } as React.CSSProperties
+    }
+  >
+    {children}
+  </SpotlightCard>
+);
 
 const ErrorLine: React.FC<{ error: string | null }> = ({ error }) =>
   error ? <p style={{ color: "var(--accent-rose)", marginTop: "0.5rem" }}>{error}</p> : null;
@@ -135,13 +140,17 @@ export const MigrationPanel: React.FC<{ onChanged: () => void }> = ({ onChanged 
     });
 
   return (
-    <div style={page}>
-      <div style={card}>
-        <h3 style={{ marginBottom: "0.75rem" }}>Plan and run a migration (simulation mode by default)</h3>
-        <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}>
+    <div className="page"><div className="page-inner">
+      <GlassCard>
+        <h3>Plan and run a migration</h3>
+        <p className="card-lead">
+          Runs on the digital twin by default. Pick a planner, optionally inject a fault, and watch the closed loop
+          detect, roll back and re-plan.
+        </p>
+        <div className="controls">
           <label>
             Planner{" "}
-            <select style={select} value={planner} onChange={(e) => setPlanner(e.target.value)}>
+            <select className="field" value={planner} onChange={(e) => setPlanner(e.target.value)}>
               <option value="manual">manual (runbook)</option>
               <option value="heuristic">heuristic</option>
               <option value="rl">rl (PPO)</option>
@@ -149,31 +158,42 @@ export const MigrationPanel: React.FC<{ onChanged: () => void }> = ({ onChanged 
           </label>
           <label>
             Inject fault on{" "}
-            <select style={select} value={fault} onChange={(e) => setFault(e.target.value)}>
+            <select className="field" value={fault} onChange={(e) => setFault(e.target.value)}>
               <option value="">none</option>
               <option value="service-b">service-b (errors at MIGRATED)</option>
               <option value="service-c">service-c (errors at MIGRATED)</option>
             </select>
           </label>
-          <button className="btn-action" disabled={busy} onClick={generate}>Generate plan</button>
-          <button className="btn-action" disabled={busy} onClick={run}>Run closed loop</button>
-          <button className="btn-action" disabled={busy} onClick={stale}>Make inventory stale (service-a)</button>
-          <button className="btn-action" disabled={busy} onClick={reset}>Reset to all-LEGACY</button>
+          <button className="btn-action" disabled={busy} onClick={generate}>
+            <Wand2 size={14} /> Generate plan
+          </button>
+          <button className="btn-action btn-primary" disabled={busy} onClick={run}>
+            <Play size={14} /> Run closed loop
+          </button>
+          <button className="btn-action" disabled={busy} onClick={stale}>
+            <TimerReset size={14} /> Make inventory stale (service-a)
+          </button>
+          <button className="btn-action" disabled={busy} onClick={reset}>
+            <RotateCcw size={14} /> Reset to all-LEGACY
+          </button>
         </div>
         <ErrorLine error={error} />
-      </div>
+      </GlassCard>
 
       {plan && (
-        <div style={card}>
-          <h4>Proposed plan ({plan.planner})</h4>
-          <table style={table}>
+        <GlassCard>
+          <h4>
+            <Route size={15} style={{ verticalAlign: "-2px", marginRight: 6 }} />
+            Proposed plan ({plan.planner})
+          </h4>
+          <table className="data-table">
             <tbody>
               {plan.steps.map((s) => (
                 <tr key={s.order}>
-                  <td style={cell}>{s.order}</td>
-                  <td style={cell}>{s.service}</td>
-                  <td style={cell}>{s.from_profile} → {s.to_profile}</td>
-                  <td style={{ ...cell, color: "var(--text-secondary)" }}>{s.reason}</td>
+                  <td>{s.order}</td>
+                  <td>{s.service}</td>
+                  <td>{s.from_profile} → {s.to_profile}</td>
+                  <td style={{ color: "var(--text-secondary)" }}>{s.reason}</td>
                 </tr>
               ))}
             </tbody>
@@ -181,56 +201,58 @@ export const MigrationPanel: React.FC<{ onChanged: () => void }> = ({ onChanged 
           {[...plan.warnings, ...Object.entries(plan.unplanned).map(([k, v]) => `${k}: ${v}`)].map((w) => (
             <p key={w} style={{ color: "var(--accent-amber)" }}>{w}</p>
           ))}
-        </div>
+        </GlassCard>
       )}
 
       {loop && (
-        <div style={card}>
+        <GlassCard>
           <h4 style={{ color: loop.success ? "var(--accent-emerald)" : "var(--accent-rose)" }}>
             {loop.success ? "Migration complete" : "Migration stopped"}: {loop.message}
           </h4>
-          <p style={{ color: "var(--text-secondary)", margin: "0.4rem 0" }}>
-            {loop.steps_executed} steps executed · {loop.rollbacks} rollbacks · {loop.compatibility_blocks} compatibility
-            blocks · {loop.replans} re-plans
-          </p>
+          <div className="stat-row">
+            <div className="stat"><strong>{loop.steps_executed}</strong>steps executed</div>
+            <div className="stat"><strong>{loop.rollbacks}</strong>rollbacks</div>
+            <div className="stat"><strong>{loop.compatibility_blocks}</strong>compatibility blocks</div>
+            <div className="stat"><strong>{loop.replans}</strong>re-plans</div>
+          </div>
           {loop.runs.map((r, i) => (
             <div key={r.plan_id} style={{ marginTop: "0.6rem" }}>
               <strong>Run {i + 1}</strong>{" "}
               <span style={{ color: statusColour(r.status) }}>{r.status}</span>
-              <table style={table}>
+              <table className="data-table">
                 <tbody>
                   {r.steps.map((s) => (
                     <tr key={`${r.plan_id}-${s.order}`}>
-                      <td style={cell}>{s.service}</td>
-                      <td style={cell}>{s.from_profile} → {s.to_profile}</td>
-                      <td style={{ ...cell, color: statusColour(s.status || "") }}>{s.status}</td>
-                      <td style={{ ...cell, color: "var(--text-secondary)" }}>{s.detail}</td>
+                      <td>{s.service}</td>
+                      <td>{s.from_profile} → {s.to_profile}</td>
+                      <td style={{ color: statusColour(s.status || "") }}>{s.status}</td>
+                      <td style={{ color: "var(--text-secondary)" }}>{s.detail}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           ))}
-        </div>
+        </GlassCard>
       )}
 
       {events.length > 0 && (
-        <div style={card}>
+        <GlassCard>
           <h4>Timeline</h4>
-          <table style={table}>
+          <table className="data-table">
             <tbody>
               {events.map((e, i) => (
                 <tr key={i}>
-                  <td style={{ ...cell, fontFamily: "var(--font-mono)" }}>{e.type}</td>
-                  <td style={cell}>{e.service || ""}</td>
-                  <td style={{ ...cell, color: "var(--text-secondary)" }}>{e.message}</td>
+                  <td style={{ fontFamily: "var(--font-mono)" }}>{e.type}</td>
+                  <td>{e.service || ""}</td>
+                  <td style={{ color: "var(--text-secondary)" }}>{e.message}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+        </GlassCard>
       )}
-    </div>
+    </div></div>
   );
 };
 
@@ -272,38 +294,42 @@ export const ExperimentsPanel: React.FC = () => {
 
   const planners = summary ? Object.keys(summary) : [];
   return (
-    <div style={page}>
-      <div style={card}>
+    <div className="page"><div className="page-inner">
+      <GlassCard>
         <h3>Compare planners on generated scenarios</h3>
-        <p style={{ color: "var(--text-secondary)", margin: "0.4rem 0 0.75rem" }}>
+        <p className="card-lead">
           Every planner gets the same seeded digital-twin scenarios (seeds from 1000, never used for RL training) and runs
           through the same orchestrator, compatibility gate and safety policy.
         </p>
+        <div className="controls">
         <label>
-          Scenarios{" "}
+          Scenarios
           <input
             type="number"
             min={1}
             max={50}
             value={count}
             onChange={(e) => setCount(Number(e.target.value))}
-            style={{ ...select, width: 70 }}
+            className="field" style={{ width: 80 }}
           />
-        </label>{" "}
-        <button className="btn-action" disabled={busy} onClick={run}>{busy ? "Running…" : "Run experiment"}</button>
+        </label>
+        <button className="btn-action btn-primary" disabled={busy} onClick={run}>
+          <FlaskConical size={14} /> {busy ? "Running…" : "Run experiment"}
+        </button>
+        </div>
         <ErrorLine error={error} />
         {notes.map((n) => (
           <p key={n} style={{ color: "var(--accent-amber)" }}>{n}</p>
         ))}
-      </div>
+      </GlassCard>
       {summary && (
-        <div style={card}>
-          <table style={table}>
+        <GlassCard>
+          <table className="data-table">
             <thead>
               <tr>
-                <th style={cell}>Metric (mean per scenario)</th>
+                <th>Metric (mean per scenario)</th>
                 {planners.map((p) => (
-                  <th key={p} style={cell}>{p}</th>
+                  <th key={p}>{p}</th>
                 ))}
               </tr>
             </thead>
@@ -313,18 +339,11 @@ export const ExperimentsPanel: React.FC = () => {
                 const peak = Math.max(...values.map((v) => v ?? 0), 1e-9);
                 return (
                   <tr key={key}>
-                    <td style={cell}>{label}</td>
+                    <td>{label}</td>
                     {values.map((v, i) => (
-                      <td key={planners[i]} style={cell}>
+                      <td key={planners[i]}>
                         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                          <div
-                            style={{
-                              height: 8,
-                              width: `${((v ?? 0) / peak) * 80}px`,
-                              background: "var(--accent-cyan)",
-                              borderRadius: 4,
-                            }}
-                          />
+                          <div className="bar" style={{ width: `${((v ?? 0) / peak) * 80}px` }} />
                           {v === null ? "n/a" : key === "success_rate" ? `${Math.round(v * 100)}%` : v}
                         </div>
                       </td>
@@ -334,9 +353,9 @@ export const ExperimentsPanel: React.FC = () => {
               })}
             </tbody>
           </table>
-        </div>
+        </GlassCard>
       )}
-    </div>
+    </div></div>
   );
 };
 
@@ -399,23 +418,30 @@ export const PdfDemoPanel: React.FC = () => {
   };
 
   return (
-    <div style={page}>
-      <div style={card}>
+    <div className="page"><div className="page-inner">
+      <GlassCard>
         <h3>Change the encryption of a PDF: legacy → hybrid → post-quantum</h3>
-        <p style={{ color: "var(--text-secondary)", margin: "0.4rem 0 0.75rem" }}>
+        <p className="card-lead">
           The PDF itself moves from RC4-128 to AES-256, and the key that unlocks it moves from an RSA-2048 wrap to an
           X25519 + ML-KEM-768 hybrid wrap. Readers are treated like callers, so the same compatibility gate applies.
         </p>
-        <input type="file" accept="application/pdf" onChange={(e) => setFile(e.target.files?.[0] || null)} />{" "}
-        <button className="btn-action" disabled={busy} onClick={run}>
-          {busy ? "Encrypting…" : file ? "Run on my PDF" : "Run on sample PDF"}
-        </button>
+        <div className="controls">
+          <input
+            type="file"
+            className="field"
+            accept="application/pdf"
+            onChange={(e) => setFile(e.target.files?.[0] || null)}
+          />
+          <button className="btn-action btn-primary" disabled={busy} onClick={run}>
+            <FileUp size={14} /> {busy ? "Encrypting…" : file ? "Run on my PDF" : "Run on sample PDF"}
+          </button>
+        </div>
         <ErrorLine error={error} />
-      </div>
+      </GlassCard>
 
       {report &&
         report.stages.map((st, i) => (
-          <div key={st.profile} style={{ ...card, borderLeft: `4px solid ${PROFILE_COLOUR[st.profile]}` }}>
+          <GlassCard key={st.profile} style={{ borderLeft: `4px solid ${PROFILE_COLOUR[st.profile]}` }}>
             <h4 style={{ color: PROFILE_COLOUR[st.profile] }}>
               {i + 1}. {st.title} ({st.profile})
             </h4>
@@ -437,7 +463,7 @@ export const PdfDemoPanel: React.FC = () => {
             ))}
             <p style={{ marginTop: "0.5rem" }}>
               {st.files.map((f) => (
-                <a key={f} href={`/api/pdf-demo/files/${f}`} style={{ color: "var(--accent-cyan)", marginRight: 12 }}>
+                <a key={f} href={`/api/pdf-demo/files/${f}`} className="file-link">
                   {f}
                 </a>
               ))}
@@ -453,9 +479,9 @@ export const PdfDemoPanel: React.FC = () => {
                 {report.blocked_jump.blockers.join("; ")}
               </p>
             )}
-          </div>
+          </GlassCard>
         ))}
       {report && <p style={{ color: "var(--text-muted)" }}>{report.note}</p>}
-    </div>
+    </div></div>
   );
 };
