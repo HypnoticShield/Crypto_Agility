@@ -1,0 +1,17 @@
+# Real PQC TLS lab mirroring the testbed: client-service -> service-a -> {service-b, service-c}.
+# Started and driven by the orchestrator API (/api/pqc-lab/*); also usable by hand:
+#   docker compose -f testbed/pqc/docker-compose.yml up -d --build
+name: crypto-agility-pqc
+x-node: &node
+  build: .
+  image: crypto-agility/pqc-node:latest
+  networks: [pqc]
+  restart: unless-stopped
+services:
+  client-service: { <<: *node, container_name: pqc-client-service, hostname: client-service }
+  service-a: { <<: *node, container_name: pqc-service-a, hostname: service-a }
+  service-b: { <<: *node, container_name: pqc-service-b, hostname: service-b }
+  service-c: { <<: *node, container_name: pqc-service-c, hostname: service-c }
+  bench: { <<: *node, container_name: pqc-bench, hostname: bench, environment: { PROFILE: BENCH } }
+networks:
+  pqc: {}
