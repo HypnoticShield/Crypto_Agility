@@ -95,8 +95,8 @@ export const ReplayGraph: React.FC<{
           selector: "node",
           style: {
             label: "data(name)",
-            color: "#fdf4e3",
-            "text-outline-color": "#0c0705",
+            color: "#f5f5f5",
+            "text-outline-color": "#1c1c1c",
             "text-outline-width": 2,
             "font-family": "JetBrains Mono, monospace",
             "font-size": "11px",
@@ -127,7 +127,7 @@ export const ReplayGraph: React.FC<{
           } as any,
         },
         { selector: "edge.pq", style: { "line-color": "#a3e635", "target-arrow-color": "#bef264", "line-style": "solid" } },
-        { selector: "node.active", style: { width: 52, height: 52, "border-color": "#fde7c3", "border-width": 5 } },
+        { selector: "node.active", style: { width: 52, height: 52, "border-color": "#d9f5ff", "border-width": 5 } },
         { selector: "node.flash-rollback", style: { "overlay-color": "#ef4444", "overlay-opacity": 0.55, "overlay-padding": 14, "overlay-shape": "ellipse" } as any },
         { selector: "node.flash-blocked", style: { "overlay-color": "#f59e0b", "overlay-opacity": 0.5, "overlay-padding": 14, "overlay-shape": "ellipse" } as any },
         { selector: "node.flash-ok", style: { "overlay-color": "#a3e635", "overlay-opacity": 0.35, "overlay-padding": 10, "overlay-shape": "ellipse" } as any },
@@ -184,7 +184,7 @@ export const ReplayGraph: React.FC<{
   const f = frames[idx];
   const counts = f ? Object.values(f.profiles) : [];
   const kindColour =
-    f?.kind === "rollback" ? "var(--accent-rose)" : f?.kind === "blocked" ? "var(--accent-amber)" : f?.kind === "ok" ? "var(--accent-emerald)" : "var(--accent-cream)";
+    f?.kind === "rollback" ? "var(--accent-rose)" : f?.kind === "blocked" ? "var(--accent-amber)" : f?.kind === "ok" ? "var(--accent-emerald)" : "var(--accent-light)";
 
   return (
     <div className="replay">

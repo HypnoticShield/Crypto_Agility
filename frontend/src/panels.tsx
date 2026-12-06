@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { FileUp, FlaskConical, Play, RotateCcw, Route, TimerReset, Wand2 } from "lucide-react";
+import { FileUp, Play, RotateCcw, Route, TimerReset, Wand2 } from "lucide-react";
 import SpotlightCard from "./components/reactbits/SpotlightCard";
 import { Frame, framesFromLoop, ReplayGraph, useGraphTopology } from "./replay";
 
@@ -25,11 +25,11 @@ export const statusColour = (s: string) =>
     ? "var(--accent-rose)"
     : "var(--text-secondary)";
 
-// Glassy Dune panel built on React Bits SpotlightCard (orange light follows the pointer).
+// Glassy panel built on React Bits SpotlightCard (accent light follows the pointer).
 export const GlassCard: React.FC<{ children: React.ReactNode; style?: React.CSSProperties }> = ({ children, style }) => (
   <SpotlightCard
     className="glass-card"
-    spotlightColor="#fb923c"
+    spotlightColor="#00c0ff"
     intensity={0.12}
     borderGlow={0.5}
     spotlightSize={320}
@@ -271,109 +271,6 @@ export const MigrationPanel: React.FC<{ onChanged: () => void }> = ({ onChanged 
                   <td style={{ color: "var(--text-secondary)" }}>{e.message}</td>
                 </tr>
               ))}
-            </tbody>
-          </table>
-        </GlassCard>
-      )}
-    </div></div>
-  );
-};
-
-// Experiments (M11) -------------------------------------------------------------------------
-
-type Summary = Record<string, Record<string, number | null>>;
-
-const METRICS: Array<[string, string]> = [
-  ["success_rate", "Success rate"],
-  ["mean_compatibility_failures", "Compatibility blocks"],
-  ["mean_rollbacks", "Rollbacks"],
-  ["mean_replans", "Re-plans"],
-  ["mean_steps_executed", "Steps executed"],
-  ["mean_downtime_service_seconds", "Downtime (service·s)"],
-  ["mean_completion_seconds_successful", "Completion time (s)"],
-  ["mean_planning_ms", "Planning time (ms)"],
-];
-
-export const ExperimentsPanel: React.FC = () => {
-  const [count, setCount] = useState(20);
-  const [summary, setSummary] = useState<Summary | null>(null);
-  const [notes, setNotes] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const run = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await api<{ summary: Summary; notes: string[] }>("/api/experiments/run", { scenarios: count });
-      setSummary(res.summary);
-      setNotes(res.notes);
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const planners = summary ? Object.keys(summary) : [];
-  return (
-    <div className="page"><div className="page-inner">
-      <GlassCard>
-        <h3>Compare planners on generated scenarios</h3>
-        <p className="card-lead">
-          Every planner gets the same seeded digital-twin scenarios (seeds from 1000, never used for RL training) and runs
-          through the same orchestrator, compatibility gate and safety policy.
-        </p>
-        <div className="controls">
-        <label>
-          Scenarios
-          <input
-            type="number"
-            min={1}
-            max={50}
-            value={count}
-            onChange={(e) => setCount(Number(e.target.value))}
-            className="field" style={{ width: 80 }}
-          />
-        </label>
-        <button className="btn-action btn-primary" disabled={busy} onClick={run}>
-          <FlaskConical size={14} /> {busy ? "Running…" : "Run experiment"}
-        </button>
-        </div>
-        <ErrorLine error={error} />
-        {notes.map((n) => (
-          <p key={n} style={{ color: "var(--accent-amber)" }}>{n}</p>
-        ))}
-      </GlassCard>
-      {summary && (
-        <GlassCard>
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Metric (mean per scenario)</th>
-                {planners.map((p) => (
-                  <th key={p}>{p}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {METRICS.map(([key, label]) => {
-                const values = planners.map((p) => summary[p][key]);
-                const peak = Math.max(...values.map((v) => v ?? 0), 1e-9);
-                return (
-                  <tr key={key}>
-                    <td>{label}</td>
-                    {values.map((v, i) => (
-                      <td key={planners[i]}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                          <div className="bar" style={{ width: `${((v ?? 0) / peak) * 80}px` }} />
-                          {v === null ? "n/a" : key === "success_rate" ? `${Math.round(v * 100)}%` : v}
-                        </div>
-                      </td>
-                    ))}
-                  </tr>
-                );
-              })}
             </tbody>
           </table>
         </GlassCard>

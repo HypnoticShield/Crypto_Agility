@@ -20,7 +20,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Optional RL planner (M10): docker build --build-arg WITH_RL=true .
 ARG WITH_RL=false
 COPY requirements-rl.txt .
-RUN if [ "$WITH_RL" = "true" ]; then pip install --no-cache-dir -r requirements-rl.txt; fi
+RUN if [ "$WITH_RL" = "true" ]; then pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu && pip install --no-cache-dir -r requirements-rl.txt; fi
 
 # Copy application source code
 COPY src/ /app/src/

@@ -4,7 +4,6 @@ import {
   BrainCircuit,
   FileLock2,
   Flame,
-  FlaskConical,
   Loader2,
   Network,
   Radar,
@@ -12,14 +11,13 @@ import {
   Route,
   ShieldAlert,
   ShieldHalf,
-  Zap,
 } from "lucide-react";
-import { ExperimentsPanel, MigrationPanel, PdfDemoPanel } from "./panels";
-import { ChaosPanel, PqcLabPanel, RiskPanel, RlInsightPanel } from "./insights";
-import GradientWaves from "./components/reactbits/GradientWaves";
+import { MigrationPanel, PdfDemoPanel } from "./panels";
+import { ChaosPanel, RiskPanel, RlInsightPanel } from "./insights";
+import GradientASCII from "./components/reactbits/GradientASCII";
 import ShinyText from "./components/reactbits/ShinyText";
 
-type Tab = "graph" | "migration" | "chaos" | "risk" | "rl" | "lab" | "experiments" | "pdf";
+type Tab = "graph" | "migration" | "chaos" | "risk" | "rl" | "pdf";
 
 const TABS: Array<{ id: Tab; label: string; icon: React.ReactNode }> = [
   { id: "graph", label: "Dependency Graph", icon: <Network size={16} /> },
@@ -27,12 +25,10 @@ const TABS: Array<{ id: Tab; label: string; icon: React.ReactNode }> = [
   { id: "chaos", label: "Chaos", icon: <Flame size={16} /> },
   { id: "risk", label: "Quantum Risk", icon: <ShieldAlert size={16} /> },
   { id: "rl", label: "RL Insight", icon: <BrainCircuit size={16} /> },
-  { id: "lab", label: "PQC Lab", icon: <Zap size={16} /> },
-  { id: "experiments", label: "Experiments", icon: <FlaskConical size={16} /> },
   { id: "pdf", label: "PDF Demo", icon: <FileLock2 size={16} /> },
 ];
 
-// Profile colours shared by the graph nodes and the legend (Dune palette).
+// Profile colours shared by the graph nodes and the legend.
 const PROFILE_NODE = {
   LEGACY: { fill: "#dc2626", border: "#fca5a5" },
   HYBRID_CAPABLE: { fill: "#f59e0b", border: "#fde68a" },
@@ -146,8 +142,8 @@ export const App: React.FC = () => {
           selector: "node",
           style: {
             label: "data(name)",
-            color: "#fdf4e3",
-            "text-outline-color": "#0c0705",
+            color: "#f5f5f5",
+            "text-outline-color": "#1c1c1c",
             "text-outline-width": 2,
             "font-family": "JetBrains Mono, monospace",
             "font-size": "12px",
@@ -183,8 +179,8 @@ export const App: React.FC = () => {
           selector: "edge",
           style: {
             width: 3,
-            "line-color": "rgba(251, 146, 60, 0.45)",
-            "target-arrow-color": "#fdba74",
+            "line-color": "rgba(0, 192, 255, 0.45)",
+            "target-arrow-color": "#4dd3ff",
             "target-arrow-shape": "triangle",
             "curve-style": "bezier",
             "arrow-scale": 1.4,
@@ -194,8 +190,8 @@ export const App: React.FC = () => {
           selector: "node:selected",
           style: {
             "border-width": 5,
-            "border-color": "#fde7c3",
-            "overlay-color": "#fb923c",
+            "border-color": "#d9f5ff",
+            "overlay-color": "#00c0ff",
             "overlay-opacity": 0.15,
           },
         },
@@ -246,16 +242,11 @@ export const App: React.FC = () => {
 
   return (
     <>
-    <div className="dune-backdrop" aria-hidden="true">
-      <GradientWaves
-        waveColor="#fb923c"
-        horizonColor="#9a3412"
-        brightness={1.15}
-        crestColor="#fde7c3"
-        amplitude={3.2}
-        swell={40}
-        lightAngle={60}
-        speed={0.2}
+    <div className="ascii-backdrop" aria-hidden="true">
+      <GradientASCII
+        colors={["#404040", "#00C0FF"]}
+        shape="horizon"
+        speed={0.6}
         dpr={1}
       />
     </div>
@@ -266,7 +257,7 @@ export const App: React.FC = () => {
             <ShieldHalf size={20} />
           </span>
           <div>
-            <ShinyText text="Crypto-Agility Orchestrator" color="#fdba74" shineColor="#fff7ed" speed={3} delay={2} />
+            <ShinyText text="Crypto-Agility Orchestrator" color="#4dd3ff" shineColor="#ffffff" speed={3} delay={2} />
             <span className="brand-sub">Legacy → Hybrid → Post-Quantum</span>
           </div>
           {isLoading && (
@@ -293,8 +284,6 @@ export const App: React.FC = () => {
       {activeTab === "chaos" && <ChaosPanel />}
       {activeTab === "risk" && <RiskPanel />}
       {activeTab === "rl" && <RlInsightPanel />}
-      {activeTab === "lab" && <PqcLabPanel />}
-      {activeTab === "experiments" && <ExperimentsPanel />}
       {activeTab === "pdf" && <PdfDemoPanel />}
       {activeTab === "graph" && (
       <div className="main-content">

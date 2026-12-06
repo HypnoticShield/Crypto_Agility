@@ -6,15 +6,10 @@ import {
   Flame,
   Gauge,
   Play,
-  Power,
-  PowerOff,
   ShieldAlert,
-  ShieldCheck,
-  Timer,
-  Zap,
 } from "lucide-react";
 import { api, ErrorLine, GlassCard } from "./panels";
-import { Frame, framesFromLoop, PROFILE_FILL, ReplayGraph } from "./replay";
+import { Frame, framesFromLoop, ReplayGraph } from "./replay";
 
 const badge = (p: string) =>
   p === "MIGRATED" ? "badge badge-migrated" : p === "HYBRID_CAPABLE" ? "badge badge-hybrid" : "badge badge-legacy";
@@ -91,14 +86,14 @@ const LineChart: React.FC<{ points: RiskReport["history"] }> = ({ points }) => {
     <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label="Readiness and mean risk over time">
       <defs>
         <linearGradient id="readyFill" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0%" stopColor="#fb923c" stopOpacity="0.35" />
-          <stop offset="100%" stopColor="#fb923c" stopOpacity="0" />
+          <stop offset="0%" stopColor="#00c0ff" stopOpacity="0.35" />
+          <stop offset="100%" stopColor="#00c0ff" stopOpacity="0" />
         </linearGradient>
       </defs>
       {[0, 25, 50, 75, 100].map((v) => (
         <g key={v}>
-          <line x1={pad.l} x2={W - pad.r} y1={ys(v)} y2={ys(v)} stroke="rgba(251,146,60,0.12)" />
-          <text x={pad.l - 6} y={ys(v) + 4} textAnchor="end" fontSize="10" fill="#9c7f62">
+          <line x1={pad.l} x2={W - pad.r} y1={ys(v)} y2={ys(v)} stroke="rgba(0,192,255,0.12)" />
+          <text x={pad.l - 6} y={ys(v) + 4} textAnchor="end" fontSize="10" fill="#a8a8a8">
             {v}%
           </text>
         </g>
@@ -106,11 +101,11 @@ const LineChart: React.FC<{ points: RiskReport["history"] }> = ({ points }) => {
       {points.length > 1 && (
         <path d={`${path("readiness")} L${xs(points.length - 1)},${ys(0)} L${xs(0)},${ys(0)} Z`} fill="url(#readyFill)" />
       )}
-      <path d={path("readiness")} fill="none" stroke="#fb923c" strokeWidth="2.5" />
+      <path d={path("readiness")} fill="none" stroke="#00c0ff" strokeWidth="2.5" />
       <path d={path("mean_risk")} fill="none" stroke="#f87171" strokeWidth="2" strokeDasharray="5 4" />
       {points.map((p, i) => (
         <g key={i}>
-          <circle cx={xs(i)} cy={ys(p.readiness)} r="4" fill="#fdba74" stroke="#0c0705">
+          <circle cx={xs(i)} cy={ys(p.readiness)} r="4" fill="#4dd3ff" stroke="#1c1c1c">
             <title>{`${new Date(p.at).toLocaleString()} · ${p.label}\nreadiness ${p.readiness}% · mean risk ${p.mean_risk}`}</title>
           </circle>
           <circle cx={xs(i)} cy={ys(p.mean_risk)} r="3" fill="#f87171">
@@ -118,10 +113,10 @@ const LineChart: React.FC<{ points: RiskReport["history"] }> = ({ points }) => {
           </circle>
         </g>
       ))}
-      <text x={pad.l} y={H - 6} fontSize="10" fill="#9c7f62">
+      <text x={pad.l} y={H - 6} fontSize="10" fill="#a8a8a8">
         {new Date(points[0].at).toLocaleTimeString()}
       </text>
-      <text x={W - pad.r} y={H - 6} fontSize="10" fill="#9c7f62" textAnchor="end">
+      <text x={W - pad.r} y={H - 6} fontSize="10" fill="#a8a8a8" textAnchor="end">
         {new Date(points[points.length - 1].at).toLocaleTimeString()}
       </text>
     </svg>
@@ -180,7 +175,7 @@ export const RiskPanel: React.FC = () => {
         {report && (
           <>
             <div className="stat-row big">
-              <Stat label="PQC readiness" value={`${report.readiness}%`} tone="#fdba74" />
+              <Stat label="PQC readiness" value={`${report.readiness}%`} tone="#4dd3ff" />
               <Stat label={`ML-KEM connections (${report.pq_edges}/${report.total_edges})`} value={`${report.pq_edge_share}%`} tone="#bef264" />
               <Stat label="Mean HNDL risk (0-100)" value={report.mean_risk} tone="#fca5a5" />
               <Stat label="Services at risk (Mosca)" value={report.at_risk_services} tone={report.at_risk_services ? "#fca5a5" : "#bef264"} />
@@ -194,7 +189,7 @@ export const RiskPanel: React.FC = () => {
               <LineChart points={report.history} />
               <div className="replay-legend">
                 <span>
-                  <i className="legend-line solid-orange" /> readiness
+                  <i className="legend-line solid-accent" /> readiness
                 </span>
                 <span>
                   <i className="legend-line dashed-red" /> mean HNDL risk
@@ -384,7 +379,7 @@ export const RlInsightPanel: React.FC = () => {
                 <>
                   <div className="stat-row">
                     <Stat label="chosen move" value={`${d.chosen} → ${d.to}`} />
-                    <Stat label="policy probability" value={`${(d.probability * 100).toFixed(1)}%`} tone="#fdba74" />
+                    <Stat label="policy probability" value={`${(d.probability * 100).toFixed(1)}%`} tone="#4dd3ff" />
                     <Stat label="after masking" value={`${(d.masked_probability * 100).toFixed(1)}%`} tone="#bef264" />
                     <Stat label="mass on unsafe moves" value={`${(d.probability_mass_blocked * 100).toFixed(1)}%`} tone="#fca5a5" />
                     <Stat label="critic value V(s)" value={d.value_estimate} />
@@ -439,194 +434,6 @@ export const RlInsightPanel: React.FC = () => {
               </p>
             </GlassCard>
           </>
-        )}
-      </div>
-    </div>
-  );
-};
-
-// ---------------------------------------------------------------------------------------------
-// Real PQC lab
-// ---------------------------------------------------------------------------------------------
-
-interface LabStatus {
-  available: boolean;
-  running: boolean;
-  detail: string;
-  openssl?: string | null;
-  nodes: Array<{ service: string; running: boolean; profile: string | null }>;
-}
-interface Handshake {
-  source?: string;
-  target?: string;
-  group?: string | null;
-  client_profile?: string;
-  server_profile?: string;
-  ok: boolean | null;
-  protocol?: string | null;
-  signature?: string | null;
-  post_quantum_kex?: boolean;
-  handshake_ms?: number | null;
-  error?: string | null;
-  runs?: number;
-}
-
-export const PqcLabPanel: React.FC = () => {
-  const [status, setStatus] = useState<LabStatus | null>(null);
-  const [edges, setEdges] = useState<Handshake[] | null>(null);
-  const [bench, setBench] = useState<Handshake[] | null>(null);
-  const { busy, error, guard } = useBusy();
-
-  const refresh = () => guard(async () => setStatus(await api<LabStatus>("/api/pqc-lab/status")));
-  useEffect(() => {
-    refresh();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const start = () =>
-    guard(async () => {
-      await api("/api/pqc-lab/start", {});
-      setStatus(await api<LabStatus>("/api/pqc-lab/status"));
-    });
-  const stop = () =>
-    guard(async () => {
-      await api("/api/pqc-lab/stop", {});
-      setStatus(await api<LabStatus>("/api/pqc-lab/status"));
-      setEdges(null);
-      setBench(null);
-    });
-  const verify = () =>
-    guard(async () => {
-      const r = await api<{ edges: Handshake[]; detail?: string; running: boolean }>("/api/pqc-lab/verify?runs=3", {});
-      if (!r.running) throw new Error(r.detail || "Lab is not running");
-      setEdges(r.edges);
-      setStatus(await api<LabStatus>("/api/pqc-lab/status"));
-    });
-  const benchmark = () =>
-    guard(async () => {
-      const r = await api<{ results: Handshake[]; detail?: string; running: boolean }>("/api/pqc-lab/benchmark?runs=15", {});
-      if (!r.running) throw new Error(r.detail || "Lab is not running");
-      setBench(r.results);
-    });
-
-  const maxMs = Math.max(...(bench || []).map((b) => b.handshake_ms || 0), 1);
-
-  return (
-    <div className="page">
-      <div className="page-inner">
-        <GlassCard>
-          <h3>
-            <Zap size={17} className="h-icon" />
-            Real post-quantum handshakes
-          </h3>
-          <p className="card-lead">
-            Five Docker containers run OpenSSL 3.5, which implements ML-KEM (FIPS 203) and ML-DSA (FIPS 204) natively. Four
-            mirror the testbed services and follow their crypto profile; "Verify" copies the inventory's profiles onto them
-            and performs real TLS handshakes along every dependency. Without Docker, everything else keeps working in
-            simulation mode.
-          </p>
-          <div className="controls">
-            {status && (
-              <span className={`lab-pill ${status.running ? "on" : "off"}`}>
-                {status.running ? <ShieldCheck size={14} /> : <PowerOff size={14} />}
-                {status.running ? `Lab running · ${status.openssl || "OpenSSL"}` : status.available ? "Lab stopped" : "Docker unavailable"}
-              </span>
-            )}
-            {!status?.running && (
-              <button className="btn-action btn-primary" disabled={busy || (status !== null && !status.available)} onClick={start}>
-                <Power size={14} /> {busy ? "Starting…" : "Start lab"}
-              </button>
-            )}
-            {status?.running && (
-              <>
-                <button className="btn-action btn-primary" disabled={busy} onClick={verify}>
-                  <ShieldCheck size={14} /> {busy ? "Shaking hands…" : "Verify inventory with real handshakes"}
-                </button>
-                <button className="btn-action" disabled={busy} onClick={benchmark}>
-                  <Timer size={14} /> Benchmark key exchange
-                </button>
-                <button className="btn-action" disabled={busy} onClick={stop}>
-                  <PowerOff size={14} /> Stop lab
-                </button>
-              </>
-            )}
-          </div>
-          {status && !status.available && <p className="muted" style={{ marginTop: 8 }}>{status.detail}</p>}
-          <ErrorLine error={error} />
-          {status?.running && (
-            <div className="lab-nodes">
-              {status.nodes.map((n) => (
-                <span key={n.service} className="lab-node">
-                  <i className="legend-dot" style={{ background: PROFILE_FILL[n.profile || ""]?.fill || "#a8a29e" }} />
-                  {n.service} <em>{n.profile}</em>
-                </span>
-              ))}
-            </div>
-          )}
-        </GlassCard>
-
-        {edges && (
-          <GlassCard>
-            <h4>Handshakes along every dependency</h4>
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Connection</th>
-                  <th>Client → server profile</th>
-                  <th>Result</th>
-                  <th>Protocol</th>
-                  <th>Key exchange</th>
-                  <th>Signature</th>
-                  <th>Handshake</th>
-                </tr>
-              </thead>
-              <tbody>
-                {edges.map((e) => (
-                  <tr key={`${e.source}-${e.target}`}>
-                    <td>
-                      {e.source} → {e.target}
-                    </td>
-                    <td className="small">
-                      {e.client_profile} → {e.server_profile}
-                    </td>
-                    <td style={{ color: e.ok ? "var(--accent-emerald)" : "var(--accent-rose)" }}>{e.ok ? "✔ connected" : `✖ ${e.error}`}</td>
-                    <td>{e.protocol || "–"}</td>
-                    <td style={{ color: e.post_quantum_kex ? "var(--accent-emerald)" : undefined }}>
-                      {e.group || "–"}
-                      {e.post_quantum_kex ? " (ML-KEM)" : ""}
-                    </td>
-                    <td>{e.signature || "–"}</td>
-                    <td>{e.handshake_ms != null ? `${e.handshake_ms} ms` : "–"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </GlassCard>
-        )}
-
-        {bench && (
-          <GlassCard>
-            <h4>Key-exchange benchmark (TLS 1.3, 15 handshakes each)</h4>
-            <div className="bench">
-              {bench.map((b) => (
-                <div key={b.group} className="bench-row">
-                  <span className="bench-name">
-                    {b.group}
-                    {b.group?.includes("MLKEM") ? <em> post-quantum</em> : <em className="classical"> classical</em>}
-                  </span>
-                  <div className="bench-track">
-                    <div className="bench-bar" style={{ width: `${((b.handshake_ms || 0) / maxMs) * 100}%`, opacity: b.ok ? 1 : 0.3 }} />
-                  </div>
-                  <span className="bench-ms">{b.ok ? `${b.handshake_ms} ms` : b.error}</span>
-                </div>
-              ))}
-            </div>
-            <p className="muted small" style={{ marginTop: 8 }}>
-              Measured from one container to another with openssl s_client. Each run includes starting a process; that
-              start-up time is measured separately and subtracted. Absolute numbers depend on this laptop. ML-KEM itself costs microseconds, so differences between groups here are mostly noise; compare groups
-              against each other.
-            </p>
-          </GlassCard>
         )}
       </div>
     </div>

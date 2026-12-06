@@ -46,6 +46,14 @@ cd frontend && npm install && npm run dev  # http://localhost:5173
 
 The default `EXECUTION_MODE=simulation` runs migrations on a digital twin of the testbed, so every feature works without Kubernetes. API docs: http://localhost:8000/docs.
 
+Or run the dashboard, API and database in Docker:
+
+```bash
+docker compose up -d --build dashboard     # http://localhost:3000
+```
+
+If port 8000 is already in use, set `API_PORT` (for example `API_PORT=8001`).
+
 With PostgreSQL instead of SQLite:
 
 ```bash
@@ -61,15 +69,15 @@ python scripts/demo.py           # with the API running; --pause to step through
 
 It runs: health → discovery → inventory → graph → plan → compatibility decision → execute with an injected fault → telemetry → detection → rollback → recovery → stale-inventory case → timeline → planner comparison → PDF encryption migration. Expected output: `examples/demo_output.txt`.
 
-In the dashboard: **Dependency Graph** (Scan Testbed), **Migration** (pick planner, optionally inject a fault or make the inventory stale, Run closed loop, watch the animated replay and read the timeline), **Chaos**, **Quantum Risk** (with the compliance PDF), **RL Insight**, **PQC Lab**, **Experiments**, **PDF Demo**. See `docs/insights.md`.
+In the dashboard: **Dependency Graph** (Scan Testbed), **Migration** (pick planner, optionally inject a fault or make the inventory stale, Run closed loop, watch the animated replay and read the timeline), **Chaos**, **Quantum Risk** (with the compliance PDF), **RL Insight**, **PDF Demo**. See `docs/insights.md`.
 
 ## Real post-quantum TLS lab (optional, needs Docker)
 
 ```bash
-docker compose -f testbed/pqc/docker-compose.yml up -d --build   # or press "Start lab" on the PQC Lab tab
+docker compose -f testbed/pqc/docker-compose.yml up -d --build
 ```
 
-Five Alpine containers run OpenSSL 3.5, which has ML-KEM (FIPS 203) and ML-DSA (FIPS 204) built in. Four mirror the testbed services and follow their crypto profile; the PQC Lab tab copies the inventory onto them and performs real TLS handshakes along every dependency (negotiated group, signature, latency), and benchmarks X25519 against X25519MLKEM768, MLKEM768, SecP384r1MLKEM1024 and MLKEM1024. Without Docker the tab says so and everything else runs in simulation mode.
+Five Alpine containers run OpenSSL 3.5, which has ML-KEM (FIPS 203) and ML-DSA (FIPS 204) built in. Four mirror the testbed services and follow their crypto profile; `POST /api/pqc-lab/verify` copies the inventory onto them and performs real TLS handshakes along every dependency (negotiated group, signature, latency), and `POST /api/pqc-lab/benchmark` benchmarks X25519 against X25519MLKEM768, MLKEM768, SecP384r1MLKEM1024 and MLKEM1024. Without Docker, everything else runs in simulation mode.
 
 PDF demo on its own:
 
