@@ -231,7 +231,8 @@ export const App: React.FC = () => {
     <div className="dune-backdrop" aria-hidden="true">
       <GradientWaves
         waveColor="#fb923c"
-        horizonColor="#7c2d12"
+        horizonColor="#9a3412"
+        brightness={1.15}
         crestColor="#fde7c3"
         amplitude={3.2}
         swell={40}
