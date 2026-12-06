@@ -53,32 +53,7 @@ def test_risk_endpoint_records_history(client):
     assert client.post("/api/orchestrator/run", json={"planner": "heuristic", "mode": "simulation"}).status_code == 200
     body = client.get("/api/risk").json()
     assert body["readiness"] == 100 and body["mean_risk"] == 0
-    readiness = [h["readiness"] for h in body["history"]]
-    assert readiness == [0, 12.5, 25, 37.5, 50, 62.5, 75, 87.5, 100]
-    risk = [h["mean_risk"] for h in body["history"]]
-    assert risk[0] > risk[-1] == 0 and risk == sorted(risk, reverse=True)
-
-    # running again with nothing left to do adds no points, and rescanning keeps the result
-    client.post("/api/orchestrator/run", json={"planner": "heuristic", "mode": "simulation"})
-    client.post("/api/discovery/trigger?persist=true")
-    again = client.get("/api/risk").json()
-    assert again["readiness"] == 100 and len(again["history"]) == 9
-
-    # a reset starts a fresh chart
-    client.post("/api/simulation/reset")
-    assert [h["readiness"] for h in client.get("/api/risk").json()["history"]] == [0]
-
-
-def test_risk_assumptions_apply_everywhere(client):
-    seed(client)
-    client.post("/api/orchestrator/run", json={"planner": "heuristic", "mode": "simulation"})
-    late = client.get("/api/risk?crqc_year=2060&migration_years=0").json()
-    soon = client.get("/api/risk?crqc_year=2029&migration_years=5").json()
-    assert late["mean_risk"] == soon["mean_risk"] == 0
-    assert soon["unmigrated"]["mean_risk"] > late["unmigrated"]["mean_risk"] > 0
-    assert soon["unmigrated"]["at_risk_services"] > late["unmigrated"]["at_risk_services"]
-    assert soon["history"][0]["mean_risk"] == soon["unmigrated"]["mean_risk"]
-    assert client.get("/api/compliance/report.pdf?lab=false&crqc_year=2029&migration_years=5").status_code == 200
+    assert [h["readiness"] for h in body["history"]][-1] == 100
 
 
 def test_chaos_compares_planners_without_touching_inventory(client):

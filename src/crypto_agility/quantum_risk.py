@@ -21,7 +21,7 @@ from __future__ import annotations
 import datetime as _dt
 from typing import Any, Dict, List, Optional
 
-from sqlalchemy import JSON, Column, DateTime, Integer, String
+from sqlalchemy import Column, DateTime, Float, Integer, String
 
 from crypto_agility.database import Base
 from crypto_agility.planning import PlanningState, rung
@@ -50,16 +50,18 @@ PROFILE_CRYPTO: Dict[str, Dict[str, str]] = {
 }
 
 
-class RiskTimelinePoint(Base):
-    """One point on the readiness chart. Stores the crypto profiles, so risk can be re-scored under any assumptions."""
+class ReadinessSnapshot(Base):
+    """One point on the readiness-over-time chart."""
 
-    __tablename__ = "risk_timeline"
+    __tablename__ = "readiness_snapshots"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     at = Column(DateTime, default=lambda: _dt.datetime.now(_dt.timezone.utc))
-    event = Column(String(20), nullable=False)  # reset | start (both begin a new chart) | step | rollback | rediscovered
     label = Column(String(120), default="")
-    profiles = Column(JSON, nullable=False)
+    readiness = Column(Float, default=0.0)
+    pq_edge_share = Column(Float, default=0.0)
+    mean_risk = Column(Float, default=0.0)
+    at_risk_services = Column(Integer, default=0)
 
 
 def edge_is_pq(src_profile: str, tgt_profile: str) -> bool:
@@ -129,84 +131,39 @@ def assess(
     }
 
 
-def with_profiles(state: PlanningState, profiles: Dict[str, str]) -> PlanningState:
-    services = [s.model_copy(update={"crypto_profile": profiles[s.name]}) for s in state.services]
-    return state.model_copy(update={"services": services})
-
-
-def unmigrated(state: PlanningState, **assumptions) -> Dict[str, Any]:
-    """The same system with every service still LEGACY: what the risk would be without the migration."""
-    base = assess(with_profiles(state, {s.name: "LEGACY" for s in state.services}), **assumptions)
-    return {
-        "mean_risk": base["mean_risk"],
-        "at_risk_services": base["at_risk_services"],
-        "scores": {r["service"]: r["risk_score"] for r in base["services"]},
-    }
-
-
-def current_profiles(db) -> Dict[str, str]:
-    from crypto_agility.planning import planning_state_from_db
-
-    return {s.name: s.crypto_profile.upper() for s in planning_state_from_db(db).services}
-
-
-def _last_point(db) -> Optional[RiskTimelinePoint]:
-    return db.query(RiskTimelinePoint).order_by(RiskTimelinePoint.id.desc()).first()
-
-
-def record_reset(db) -> None:
-    """Start a new chart. Never raises."""
+def record_snapshot(db, label: str) -> None:
+    """Store the current readiness so the dashboard can chart it over time. Never raises."""
     try:
-        db.add(RiskTimelinePoint(event="reset", label="Start", profiles=current_profiles(db)))
-        db.commit()
-    except Exception:  # pragma: no cover - the chart must never break a migration
-        db.rollback()
+        from crypto_agility.planning import planning_state_from_db
 
-
-def record_run(db, start: Dict[str, str], loop) -> None:
-    """Store one point per step of a migration run. Never raises."""
-    try:
-        steps = [s for run in loop.runs for s in run.steps if s.status in {"COMPLETED", "ROLLED_BACK"}]
-        end = current_profiles(db)
-        if not steps and end == start:
+        state = planning_state_from_db(db)
+        if not state.services:
             return
-        last = _last_point(db)
-        if last is None or last.profiles != start:
-            db.add(RiskTimelinePoint(event="start", label="Start", profiles=start))
-        cur = dict(start)
-        for s in steps:
-            if s.status == "COMPLETED":
-                cur = {**cur, s.service: s.to_profile.upper()}
-                db.add(RiskTimelinePoint(event="step", label=f"{s.service} to {s.to_profile.upper()}", profiles=cur))
-            else:
-                db.add(RiskTimelinePoint(event="rollback", label=f"{s.service} rolled back", profiles=cur))
-            db.flush()  # keep ids in step order
-        if end != cur:
-            db.add(RiskTimelinePoint(event="rediscovered", label="Rediscovered", profiles=end))
+        a = assess(state)
+        db.add(
+            ReadinessSnapshot(
+                label=label,
+                readiness=a["readiness"],
+                pq_edge_share=a["pq_edge_share"],
+                mean_risk=a["mean_risk"],
+                at_risk_services=a["at_risk_services"],
+            )
+        )
         db.commit()
-    except Exception:  # pragma: no cover
+    except Exception:  # pragma: no cover - the chart is a nice-to-have, never break a migration
         db.rollback()
 
 
-def history(db, state: PlanningState, limit: int = 60, **assumptions) -> List[Dict[str, Any]]:
-    """Points since the last reset, scored with the given assumptions; always ends at the current state."""
-    now = {s.name: s.crypto_profile.upper() for s in state.services}
-    rows = db.query(RiskTimelinePoint).order_by(RiskTimelinePoint.id.desc()).limit(limit).all()
-    chart: List[RiskTimelinePoint] = []
-    if rows and rows[0].profiles == now:
-        for r in rows:
-            if set(r.profiles) != set(now):
-                break
-            chart.append(r)
-            if r.event in {"reset", "start"}:
-                break
-        chart.reverse()
-    if not chart:  # nothing recorded, or the inventory changed outside a migration
-        chart = [RiskTimelinePoint(at=_dt.datetime.now(_dt.timezone.utc), event="start", label="Now", profiles=now)]
-    out = []
-    for r in chart:
-        a = assess(with_profiles(state, r.profiles), **assumptions)
-        at = r.at if r.at.tzinfo else r.at.replace(tzinfo=_dt.timezone.utc)
-        out.append({"at": at.isoformat(), "event": r.event, "label": r.label, "readiness": a["readiness"],
-                    "pq_edge_share": a["pq_edge_share"], "mean_risk": a["mean_risk"]})
-    return out
+def history(db, limit: int = 200) -> List[Dict[str, Any]]:
+    rows = db.query(ReadinessSnapshot).order_by(ReadinessSnapshot.id.desc()).limit(limit).all()
+    return [
+        {
+            "at": (r.at if r.at.tzinfo else r.at.replace(tzinfo=_dt.timezone.utc)).isoformat() if r.at else None,
+            "label": r.label,
+            "readiness": r.readiness,
+            "pq_edge_share": r.pq_edge_share,
+            "mean_risk": r.mean_risk,
+            "at_risk_services": r.at_risk_services,
+        }
+        for r in reversed(rows)
+    ]

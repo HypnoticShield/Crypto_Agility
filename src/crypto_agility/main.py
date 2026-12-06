@@ -141,14 +141,7 @@ def trigger_discovery(
         namespace=namespace, environment_name=environment
     )
     if persist:
-        # In simulation the report holds static testbed defaults (all LEGACY), so a rescan must not
-        # undo migrations that already ran on the digital twin.
-        simulated = settings.EXECUTION_MODE == "simulation"
-        inventory_service.sync_discovery_report(db, report, keep_profiles=simulated)
-        if simulated:
-            from crypto_agility.routes_migration import refresh_from_twin
-
-            refresh_from_twin(db)
+        inventory_service.sync_discovery_report(db, report)
     return report
 
 

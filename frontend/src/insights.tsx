@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Activity,
   BrainCircuit,
   Download,
   Flame,
+  Gauge,
   Play,
   ShieldAlert,
 } from "lucide-react";
@@ -70,23 +71,19 @@ interface RiskReport {
   at_risk_services: number;
   assumptions: { crqc_year: number; years_to_crqc: number; migration_years: number; model: string };
   services: RiskService[];
-  unmigrated: { mean_risk: number; at_risk_services: number; scores: Record<string, number> };
-  history: Array<{ at: string; event: string; label: string; readiness: number; pq_edge_share: number; mean_risk: number }>;
+  history: Array<{ at: string; label: string; readiness: number; pq_edge_share: number; mean_risk: number }>;
 }
-
-const stepLines = (label: string) =>
-  label.replace("HYBRID_CAPABLE", "hybrid").replace("MIGRATED", "migrated").split(/ (?:to )?(?=hybrid|migrated|rolled back)/);
 
 const LineChart: React.FC<{ points: RiskReport["history"] }> = ({ points }) => {
   const W = 640;
-  const H = 215;
-  const pad = { l: 36, r: 30, t: 12, b: 46 };
+  const H = 190;
+  const pad = { l: 36, r: 12, t: 12, b: 26 };
   if (points.length === 0) return null;
-  const xs = (i: number) => pad.l + 24 + (points.length === 1 ? 0 : (i * (W - pad.l - pad.r - 24)) / (points.length - 1));
+  const xs = (i: number) => pad.l + (points.length === 1 ? (W - pad.l - pad.r) / 2 : (i * (W - pad.l - pad.r)) / (points.length - 1));
   const ys = (v: number) => pad.t + (1 - v / 100) * (H - pad.t - pad.b);
   const path = (key: "readiness" | "mean_risk") => points.map((p, i) => `${i ? "L" : "M"}${xs(i)},${ys(p[key])}`).join(" ");
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label="Readiness and mean risk after each migration step">
+    <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label="Readiness and mean risk over time">
       <defs>
         <linearGradient id="readyFill" x1="0" x2="0" y1="0" y2="1">
           <stop offset="0%" stopColor="#00c0ff" stopOpacity="0.35" />
@@ -95,9 +92,9 @@ const LineChart: React.FC<{ points: RiskReport["history"] }> = ({ points }) => {
       </defs>
       {[0, 25, 50, 75, 100].map((v) => (
         <g key={v}>
-          <line x1={pad.l} x2={W - 6} y1={ys(v)} y2={ys(v)} stroke="rgba(0,192,255,0.12)" />
-          <text x={pad.l - 6} y={ys(v) + 3} textAnchor="end" fontSize="8" fill="#a8a8a8">
-            {v}
+          <line x1={pad.l} x2={W - pad.r} y1={ys(v)} y2={ys(v)} stroke="rgba(0,192,255,0.12)" />
+          <text x={pad.l - 6} y={ys(v) + 4} textAnchor="end" fontSize="10" fill="#a8a8a8">
+            {v}%
           </text>
         </g>
       ))}
@@ -108,59 +105,36 @@ const LineChart: React.FC<{ points: RiskReport["history"] }> = ({ points }) => {
       <path d={path("mean_risk")} fill="none" stroke="#f87171" strokeWidth="2" strokeDasharray="5 4" />
       {points.map((p, i) => (
         <g key={i}>
-          <title>{`${p.label} (${new Date(p.at).toLocaleString()})\nreadiness ${p.readiness}%, mean risk ${p.mean_risk}`}</title>
-          <circle cx={xs(i)} cy={ys(p.readiness)} r="3.5" fill="#4dd3ff" stroke="#1c1c1c" />
-          <circle cx={xs(i)} cy={ys(p.mean_risk)} r="3" fill={p.event === "rollback" ? "#fbbf24" : "#f87171"} />
-          {points.length <= 10
-            ? stepLines(p.label).map((t, k) => (
-                <text key={k} x={xs(i)} y={H - pad.b + 17 + k * 10} textAnchor="middle" fontSize="7.5" fill="#d0d0d0">
-                  {t}
-                </text>
-              ))
-            : (i === 0 || i === points.length - 1 || i % 5 === 0) && (
-                <text x={xs(i)} y={H - pad.b + 17} textAnchor="middle" fontSize="8" fill="#d0d0d0">
-                  {i === 0 ? p.label : i}
-                </text>
-              )}
+          <circle cx={xs(i)} cy={ys(p.readiness)} r="4" fill="#4dd3ff" stroke="#1c1c1c">
+            <title>{`${new Date(p.at).toLocaleString()} · ${p.label}\nreadiness ${p.readiness}% · mean risk ${p.mean_risk}`}</title>
+          </circle>
+          <circle cx={xs(i)} cy={ys(p.mean_risk)} r="3" fill="#f87171">
+            <title>{`mean risk ${p.mean_risk}`}</title>
+          </circle>
         </g>
       ))}
+      <text x={pad.l} y={H - 6} fontSize="10" fill="#a8a8a8">
+        {new Date(points[0].at).toLocaleTimeString()}
+      </text>
+      <text x={W - pad.r} y={H - 6} fontSize="10" fill="#a8a8a8" textAnchor="end">
+        {new Date(points[points.length - 1].at).toLocaleTimeString()}
+      </text>
     </svg>
   );
 };
 
 export const RiskPanel: React.FC = () => {
-  // Kept as text so a half-typed year is not sent to the server.
-  const [crqc, setCrqc] = useState("2035");
-  const [years, setYears] = useState("2");
+  const [crqc, setCrqc] = useState(2035);
+  const [years, setYears] = useState(2);
   const [report, setReport] = useState<RiskReport | null>(null);
-  const [withLab, setWithLab] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const latest = useRef(0);
+  const [withLab, setWithLab] = useState(true);
+  const { busy, error, guard } = useBusy();
 
-  const crqcOk = /^\d{4}$/.test(crqc) && Number(crqc) >= 2026 && Number(crqc) <= 2060;
-  const yearsOk = years.trim() !== "" && Number(years) >= 0 && Number(years) <= 20;
-  const query = `crqc_year=${crqc}&migration_years=${years}`;
-
-  // Re-score as soon as an assumption changes.
+  const load = () => guard(async () => setReport(await api<RiskReport>(`/api/risk?crqc_year=${crqc}&migration_years=${years}`)));
   useEffect(() => {
-    const id = ++latest.current;
-    if (!crqcOk || !yearsOk) {
-      setError(crqcOk ? "Migration time must be between 0 and 20 years." : "CRQC year must be between 2026 and 2060.");
-      return;
-    }
-    const timer = setTimeout(async () => {
-      try {
-        const r = await api<RiskReport>(`/api/risk?${query}`);
-        if (id === latest.current) {
-          setReport(r);
-          setError(null);
-        }
-      } catch (e) {
-        if (id === latest.current) setError(String(e));
-      }
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [query, crqcOk, yearsOk]);
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="page">
@@ -178,17 +152,20 @@ export const RiskPanel: React.FC = () => {
           <div className="controls">
             <label>
               CRQC year
-              <input className="field" type="number" min={2026} max={2060} value={crqc} onChange={(e) => setCrqc(e.target.value)} style={{ width: 90 }} />
+              <input className="field" type="number" min={2026} max={2060} value={crqc} onChange={(e) => setCrqc(Number(e.target.value))} style={{ width: 90 }} />
             </label>
             <label>
               Migration time (years)
-              <input className="field" type="number" min={0} max={20} step={0.5} value={years} onChange={(e) => setYears(e.target.value)} style={{ width: 80 }} />
+              <input className="field" type="number" min={0} max={20} step={0.5} value={years} onChange={(e) => setYears(Number(e.target.value))} style={{ width: 80 }} />
             </label>
+            <button className="btn-action btn-primary" disabled={busy} onClick={load}>
+              <Gauge size={14} /> {busy ? "Scoring…" : "Re-score"}
+            </button>
             <span className="spacer" />
             <label title="Run real handshakes in the Docker lab and include them in the report">
               <input type="checkbox" checked={withLab} onChange={(e) => setWithLab(e.target.checked)} /> include real lab handshakes
             </label>
-            <a className="btn-action" href={`/api/compliance/report.pdf?lab=${withLab}${crqcOk && yearsOk ? `&${query}` : ""}`} download>
+            <a className="btn-action" href={`/api/compliance/report.pdf?lab=${withLab}`} download>
               <Download size={14} /> Compliance PDF (FIPS 203/204/205, CNSA 2.0)
             </a>
           </div>
@@ -200,39 +177,24 @@ export const RiskPanel: React.FC = () => {
             <div className="stat-row big">
               <Stat label="PQC readiness" value={`${report.readiness}%`} tone="#4dd3ff" />
               <Stat label={`ML-KEM connections (${report.pq_edges}/${report.total_edges})`} value={`${report.pq_edge_share}%`} tone="#bef264" />
-              <Stat
-                label={`Risk now, out of 100 (${report.unmigrated.mean_risk} without migration)`}
-                value={report.mean_risk}
-                tone={report.mean_risk ? "#fca5a5" : "#bef264"}
-              />
-              <Stat label={`Services at risk now (${report.unmigrated.at_risk_services} without migration)`} value={report.at_risk_services} tone={report.at_risk_services ? "#fca5a5" : "#bef264"} />
+              <Stat label="Mean HNDL risk (0-100)" value={report.mean_risk} tone="#fca5a5" />
+              <Stat label="Services at risk (Mosca)" value={report.at_risk_services} tone={report.at_risk_services ? "#fca5a5" : "#bef264"} />
             </div>
-
-            {report.pq_edge_share === 100 && (
-              <p className="card-lead">
-                Every connection is protected, so risk stays at 0 whatever year you choose. The "without migration" numbers
-                show what the migration prevents.
-              </p>
-            )}
 
             <GlassCard>
               <h4>
                 <Activity size={15} className="h-icon" />
-                Migration progress
+                Readiness over time
               </h4>
               <LineChart points={report.history} />
               <div className="replay-legend">
                 <span>
-                  <i className="legend-line solid-accent" /> readiness (%)
+                  <i className="legend-line solid-accent" /> readiness
                 </span>
                 <span>
-                  <i className="legend-line dashed-red" /> mean HNDL risk (0-100)
+                  <i className="legend-line dashed-red" /> mean HNDL risk
                 </span>
-                <span>
-                  {report.history.length > 1
-                    ? "One point per migration step."
-                    : "Run a migration on the Migration tab to see progress step by step."}
-                </span>
+                <span>A point is recorded after every migration run and reset.</span>
               </div>
             </GlassCard>
 
@@ -245,8 +207,7 @@ export const RiskPanel: React.FC = () => {
                     <th>Profile</th>
                     <th>Shelf life</th>
                     <th>Classical connections</th>
-                    <th>Risk now</th>
-                    <th>Without migration</th>
+                    <th>HNDL risk</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -281,7 +242,6 @@ export const RiskPanel: React.FC = () => {
                           {s.mosca_at_risk ? " · at risk" : ""}
                         </span>
                       </td>
-                      <td>{report.unmigrated.scores[s.service]}</td>
                     </tr>
                   ))}
                 </tbody>
