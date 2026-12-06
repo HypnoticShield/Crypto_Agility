@@ -1,6 +1,25 @@
 import React, { useEffect, useRef, useState } from "react";
 import cytoscape, { Core, EventObject } from "cytoscape";
+import { FileLock2, FlaskConical, Loader2, Network, Radar, RefreshCw, Route, ShieldHalf } from "lucide-react";
 import { ExperimentsPanel, MigrationPanel, PdfDemoPanel } from "./panels";
+import GradientWaves from "./components/reactbits/GradientWaves";
+import ShinyText from "./components/reactbits/ShinyText";
+
+type Tab = "graph" | "migration" | "experiments" | "pdf";
+
+const TABS: Array<{ id: Tab; label: string; icon: React.ReactNode }> = [
+  { id: "graph", label: "Dependency Graph", icon: <Network size={16} /> },
+  { id: "migration", label: "Migration", icon: <Route size={16} /> },
+  { id: "experiments", label: "Experiments", icon: <FlaskConical size={16} /> },
+  { id: "pdf", label: "PDF Demo", icon: <FileLock2 size={16} /> },
+];
+
+// Profile colours shared by the graph nodes and the legend (Dune palette).
+const PROFILE_NODE = {
+  LEGACY: { fill: "#dc2626", border: "#fca5a5" },
+  HYBRID_CAPABLE: { fill: "#f59e0b", border: "#fde68a" },
+  MIGRATED: { fill: "#65a30d", border: "#bef264" },
+};
 
 interface GraphData {
   node_count: number;
@@ -52,7 +71,7 @@ export const App: React.FC = () => {
   const [selectedNode, setSelectedNode] = useState<any | null>(null);
   const [impactData, setImpactData] = useState<ServiceImpact | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [activeTab, setActiveTab] = useState<"graph" | "migration" | "experiments" | "pdf">("graph");
+  const [activeTab, setActiveTab] = useState<Tab>("graph");
 
   const fetchGraph = async () => {
     setIsLoading(true);
@@ -109,7 +128,9 @@ export const App: React.FC = () => {
           selector: "node",
           style: {
             label: "data(name)",
-            color: "#f1f5f9",
+            color: "#fdf4e3",
+            "text-outline-color": "#0c0705",
+            "text-outline-width": 2,
             "font-family": "JetBrains Mono, monospace",
             "font-size": "12px",
             "text-valign": "bottom",
@@ -122,30 +143,30 @@ export const App: React.FC = () => {
         {
           selector: "node[crypto_profile = 'LEGACY']",
           style: {
-            "background-color": "#f43f5e",
-            "border-color": "#fb7185",
+            "background-color": PROFILE_NODE.LEGACY.fill,
+            "border-color": PROFILE_NODE.LEGACY.border,
           },
         },
         {
           selector: "node[crypto_profile = 'HYBRID_CAPABLE']",
           style: {
-            "background-color": "#f59e0b",
-            "border-color": "#fbbf24",
+            "background-color": PROFILE_NODE.HYBRID_CAPABLE.fill,
+            "border-color": PROFILE_NODE.HYBRID_CAPABLE.border,
           },
         },
         {
           selector: "node[crypto_profile = 'MIGRATED']",
           style: {
-            "background-color": "#10b981",
-            "border-color": "#34d399",
+            "background-color": PROFILE_NODE.MIGRATED.fill,
+            "border-color": PROFILE_NODE.MIGRATED.border,
           },
         },
         {
           selector: "edge",
           style: {
             width: 3,
-            "line-color": "#475569",
-            "target-arrow-color": "#94a3b8",
+            "line-color": "rgba(251, 146, 60, 0.45)",
+            "target-arrow-color": "#fdba74",
             "target-arrow-shape": "triangle",
             "curve-style": "bezier",
             "arrow-scale": 1.4,
@@ -155,14 +176,16 @@ export const App: React.FC = () => {
           selector: "node:selected",
           style: {
             "border-width": 5,
-            "border-color": "#38bdf8",
+            "border-color": "#fde7c3",
+            "overlay-color": "#fb923c",
+            "overlay-opacity": 0.15,
           },
         },
       ],
       layout: {
         name: "breadthfirst",
         directed: true,
-        padding: 40,
+        padding: 70,
         spacingFactor: 1.5,
       },
     });
@@ -204,39 +227,48 @@ export const App: React.FC = () => {
   };
 
   return (
+    <>
+    <div className="dune-backdrop" aria-hidden="true">
+      <GradientWaves
+        waveColor="#fb923c"
+        horizonColor="#9a3412"
+        brightness={1.15}
+        crestColor="#fde7c3"
+        amplitude={3.2}
+        swell={40}
+        lightAngle={60}
+        speed={0.2}
+        dpr={1}
+      />
+    </div>
     <div className="app-container">
       <header className="navbar">
         <div className="brand-title">
-          <span>⚡</span>
-          <span>Crypto-Agility Orchestrator</span>
-          {isLoading && <span style={{ fontSize: "0.8rem", color: "#38bdf8" }}>[Loading...]</span>}
+          <span className="brand-mark">
+            <ShieldHalf size={20} />
+          </span>
+          <div>
+            <ShinyText text="Crypto-Agility Orchestrator" color="#fdba74" shineColor="#fff7ed" speed={3} delay={2} />
+            <span className="brand-sub">Legacy → Hybrid → Post-Quantum</span>
+          </div>
+          {isLoading && (
+            <span className="loading-pill">
+              <Loader2 size={12} className="spin" /> Loading
+            </span>
+          )}
         </div>
-        <div className="nav-tabs">
-          <button
-            className={`nav-tab ${activeTab === "graph" ? "active" : ""}`}
-            onClick={() => setActiveTab("graph")}
-          >
-            Dependency Graph
-          </button>
-          <button
-            className={`nav-tab ${activeTab === "migration" ? "active" : ""}`}
-            onClick={() => setActiveTab("migration")}
-          >
-            Migration
-          </button>
-          <button
-            className={`nav-tab ${activeTab === "experiments" ? "active" : ""}`}
-            onClick={() => setActiveTab("experiments")}
-          >
-            Experiments
-          </button>
-          <button
-            className={`nav-tab ${activeTab === "pdf" ? "active" : ""}`}
-            onClick={() => setActiveTab("pdf")}
-          >
-            PDF Demo
-          </button>
-        </div>
+        <nav className="nav-tabs">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              className={`nav-tab ${activeTab === t.id ? "active" : ""}`}
+              onClick={() => setActiveTab(t.id)}
+            >
+              {t.icon}
+              {t.label}
+            </button>
+          ))}
+        </nav>
       </header>
 
       {activeTab === "migration" && <MigrationPanel onChanged={fetchGraph} />}
@@ -246,15 +278,24 @@ export const App: React.FC = () => {
       <div className="main-content">
         <div className="graph-container">
           <div className="graph-toolbar">
-            <button className="btn-action" onClick={triggerDiscovery}>
-              🔄 Scan Testbed
+            <button className="btn-action btn-primary" onClick={triggerDiscovery}>
+              <Radar size={14} /> Scan Testbed
             </button>
             <button className="btn-action" onClick={fetchGraph}>
-              📐 Refresh Graph
+              <RefreshCw size={14} /> Refresh Graph
             </button>
           </div>
 
           <div id="cy" ref={cyRef} />
+
+          <div className="graph-legend">
+            {Object.entries(PROFILE_NODE).map(([name, c]) => (
+              <span key={name}>
+                <i className="legend-dot" style={{ background: c.fill, boxShadow: `0 0 0 2px ${c.border}` }} />
+                {name}
+              </span>
+            ))}
+          </div>
         </div>
 
         {/* Side Panel for Node Details & Impact Analysis */}
@@ -288,7 +329,7 @@ export const App: React.FC = () => {
               {impactData && (
                 <>
                   <div className="panel-header" style={{ marginTop: "1rem" }}>
-                    <h4 style={{ fontSize: "0.95rem", color: "#38bdf8" }}>
+                    <h4 className="panel-subtitle">
                       Dependency & Impact Analysis
                     </h4>
                   </div>
@@ -306,7 +347,7 @@ export const App: React.FC = () => {
                     <span className="meta-label">
                       Transitive Upstream Impact ({impactData.all_ancestors.length})
                     </span>
-                    <span className="meta-value" style={{ color: "#fb7185" }}>
+                    <span className="meta-value" style={{ color: "var(--accent-rose)" }}>
                       {impactData.all_ancestors.join(", ") || "None"}
                     </span>
                   </div>
@@ -323,7 +364,8 @@ export const App: React.FC = () => {
               )}
             </>
           ) : (
-            <div style={{ color: "var(--text-muted)", textAlign: "center", marginTop: "40%" }}>
+            <div className="empty-state">
+              <Network size={36} />
               <p>Select a node on the canvas to view cryptographic capabilities and transitive impact.</p>
             </div>
           )}
@@ -332,7 +374,7 @@ export const App: React.FC = () => {
             <div style={{ marginTop: "auto", borderTop: "1px solid var(--border-color)", paddingTop: "1rem" }}>
               <div className="meta-group">
                 <span className="meta-label">Migration Candidates (Bottom-Up)</span>
-                <span className="meta-value" style={{ color: "#34d399" }}>
+                <span className="meta-value" style={{ color: "var(--accent-emerald)" }}>
                   {graphData.migration_candidates.join(", ") || "None ready"}
                 </span>
               </div>
@@ -342,5 +384,6 @@ export const App: React.FC = () => {
       </div>
       )}
     </div>
+    </>
   );
 };
