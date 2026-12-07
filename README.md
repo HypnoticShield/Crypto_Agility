@@ -46,6 +46,8 @@ cd frontend && npm install && npm run dev  # http://localhost:5173
 
 The default `EXECUTION_MODE=simulation` runs migrations on a digital twin of the testbed, so every feature works without Kubernetes. API docs: http://localhost:8000/docs.
 
+On Windows with Docker Desktop, double-click `Start Project.bat`. It builds and starts everything, then opens the dashboard.
+
 Or run the dashboard, API and database in Docker:
 
 ```bash
